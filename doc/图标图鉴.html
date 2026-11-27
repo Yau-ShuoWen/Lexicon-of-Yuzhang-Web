@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>前端图标图鉴</title>
+  <style>
+    :root { color-scheme: light; font-family: "Microsoft YaHei", system-ui, sans-serif; color: #252525; background: #f5f5f2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { position: sticky; top: 0; z-index: 2; background: #fafaf8; border-bottom: 1px solid #dddcd6; padding: 18px max(24px, calc((100vw - 1360px)/2)); }
+    .heading { display: flex; align-items: baseline; gap: 18px; margin-bottom: 16px; }
+    h1 { font-size: 22px; font-weight: 600; margin: 0; }
+    .count, .hint { color: #72716d; font-size: 13px; }
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; }
+    input, select { font: inherit; background: white; border: 1px solid #c9c8c1; border-radius: 5px; padding: 9px 11px; color: inherit; }
+    input { min-width: 220px; flex: 1; }
+    select { min-width: 150px; }
+    main { max-width: 1408px; padding: 26px 24px 64px; margin: auto; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 10px; }
+    .card { min-width: 0; background: white; border: 1px solid #deddd7; border-radius: 7px; overflow: hidden; }
+    .preview { position: relative; height: 68px; display: grid; place-items: center; background: #f0f0ec; border-bottom: 1px solid #e6e5df; }
+    .preview img { display: block; width: 30px; height: 30px; object-fit: contain; }
+    .preview.large img { width: 48px; height: 48px; }
+    .preview .id { position: absolute; left: 9px; top: 8px; padding: 3px 5px; background: white; border: 1px solid #dddcd6; border-radius: 3px; }
+    .meta { padding: 8px 9px 9px; }
+    .top { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+    .id { font: 700 15px ui-monospace, Consolas, monospace; color: #1d405d; }
+    .format { font-size: 11px; color: #85837d; }
+    .name { margin: 3px 0 4px; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+    .path { font: 10px ui-monospace, Consolas, monospace; color: #787771; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .actions { display: flex; gap: 9px; margin-top: 7px; }
+    button, a { font: inherit; }
+    button { padding: 0; border: 0; background: none; color: #305d7a; cursor: pointer; font-size: 12px; }
+    a { color: #305d7a; text-decoration: none; font-size: 12px; }
+    a:hover, button:hover { text-decoration: underline; }
+    .section-title { margin: 38px 0 12px; font-size: 17px; font-weight: 600; }
+    .inline-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 10px; }
+    .empty { color: #777; }
+    .review { margin-top: 38px; padding-top: 22px; border-top: 1px solid #d9d8d2; }
+    .review h2 { margin: 0 0 12px; font-size: 17px; }
+    .review h3 { margin: 24px 0 8px; font-size: 14px; }
+    .review p, .review li { font-size: 13px; line-height: 1.7; }
+    .review ul { margin: 8px 0; padding-left: 20px; }
+    .review code { font: 12px ui-monospace, Consolas, monospace; color: #244c67; }
+    .direction-refs { display: flex; flex-wrap: wrap; gap: 10px; }
+    .direction-refs a { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: white; border: 1px solid #deddd7; border-radius: 5px; }
+    .direction-refs img { width: 24px; height: 24px; }
+    footer { margin-top: 32px; color: #72716d; font-size: 12px; line-height: 1.8; }
+    @media (max-width: 600px) { header { padding: 16px; } main { padding: 18px 16px 48px; } .grid, .inline-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } .heading { display: block; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="heading"><h1>前端图标图鉴</h1><span class="count" id="count"></span></div>
+    <div class="controls"><input id="search" type="search" placeholder="搜索编号、名称或路径" aria-label="搜索图标"><select id="category" aria-label="按类别筛选"><option value="">全部类别</option></select></div>
+  </header>
+  <main>
+    <div class="grid" id="grid"></div>
+    <p class="empty" id="empty" hidden>没有符合条件的图标。</p>
+    <h2 class="section-title">Vue 内嵌 SVG</h2>
+    <p class="hint">预览是从组件提取的独立快照。部分图形在页面中随数据或条件变化。</p>
+    <div class="inline-list" id="inline"></div>
+    <section class="review">
+      <h2>待整理清单</h2>
+      <p>以下是图形相近的编号，尚未替换页面引用。</p>
+      <ul>
+        <li>方向箭头：<code>V010、V014、V015、V017–V021</code>；参照 <code>I074–I077</code>。</li>
+        <li>勾选：<code>V004、V006、V011</code>。</li>
+        <li>编辑：<code>V022、V023、V025、V033</code>；参照 <code>I001</code>。</li>
+        <li>垃圾桶：<code>V009、V028、V030、V032、V034、V036</code>。</li>
+        <li>拖动排序：<code>V027、V031、V035</code>。</li>
+      </ul>
+    </section>
+    <footer>编号保持不变，新增图标从末尾续号。文件名建议采用小写英文 kebab-case，状态变体使用 active、disabled、white 等后缀；改名时同步更新引用。</footer>
+  </main>
+  <script id="catalog-data" type="application/json">{"inline":[{"path":"src/components/Compare/TextDiffEditor.vue","line":800,"id":"V001","preview":"doc/inline-svg/v001.svg","dynamic":true},{"path":"src/views/Personal/YswGit.vue","line":89,"id":"V002","preview":"doc/inline-svg/v002.svg","dynamic":false},{"path":"src/components/Text/ScTcEditorLab.vue","line":358,"id":"V003","preview":"doc/inline-svg/v003.svg","dynamic":true},{"id":"V004","path":"src/components/Text/ScTcEditorLab.vue","line":359,"preview":"doc/inline-svg/v004.svg","dynamic":true},{"path":"src/components/Text/ScTcEditorLab.vue","line":367,"id":"V005","preview":"doc/inline-svg/v005.svg","dynamic":true},{"id":"V006","path":"src/components/Text/ScTcEditorLab.vue","line":368,"preview":"doc/inline-svg/v006.svg","dynamic":true},{"path":"src/components/Text/ScTcEditorLab.vue","line":378,"id":"V007","preview":"doc/inline-svg/v007.svg","dynamic":false},{"path":"src/components/Text/ScTcEditorLab.vue","line":379,"id":"V008","preview":"doc/inline-svg/v008.svg","dynamic":false},{"id":"V009","path":"src/components/Text/ScTcEditorLab.vue","line":380,"preview":"doc/inline-svg/v009.svg","dynamic":false},{"id":"V010","path":"src/components/Select/DropdownSelector.vue","line":65,"preview":"doc/inline-svg/v010.svg","dynamic":false},{"id":"V011","path":"src/components/Select/DropdownSelector.vue","line":82,"preview":"doc/inline-svg/v011.svg","dynamic":true},{"path":"src/components/Layout/MainNav.vue","line":165,"id":"V012","preview":"doc/inline-svg/v012.svg","dynamic":false},{"path":"src/views/Diary/DiaryArchive.vue","line":90,"id":"V013","preview":"doc/inline-svg/v013.svg","dynamic":false},{"id":"V014","path":"src/views/Diary/DiaryArchive.vue","line":137,"preview":"doc/inline-svg/v014.svg","dynamic":false},{"id":"V015","path":"src/views/Search/SearchResult.vue","line":167,"preview":"doc/inline-svg/v015.svg","dynamic":false},{"path":"src/views/Search/SearchResult.vue","line":176,"id":"V016","preview":"doc/inline-svg/v016.svg","dynamic":false},{"id":"V017","path":"src/views/Search/SearchResult.vue","line":194,"preview":"doc/inline-svg/v017.svg","dynamic":false},{"id":"V018","path":"src/views/Search/SearchResult.vue","line":215,"preview":"doc/inline-svg/v018.svg","dynamic":false},{"id":"V019","path":"src/views/Search/SearchResult.vue","line":238,"preview":"doc/inline-svg/v019.svg","dynamic":false},{"id":"V020","path":"src/views/Search/SearchResult.vue","line":273,"preview":"doc/inline-svg/v020.svg","dynamic":false},{"id":"V021","path":"src/views/Search/SearchResult.vue","line":288,"preview":"doc/inline-svg/v021.svg","dynamic":false},{"id":"V022","path":"src/views/Search/HanziDetail.vue","line":107,"preview":"doc/inline-svg/v022.svg","dynamic":false},{"id":"V023","path":"src/views/Developer/Ref/ReferenceTsvManager.vue","line":691,"preview":"doc/inline-svg/v023.svg","dynamic":false},{"path":"src/views/Search/NoResult.vue","line":18,"id":"V024","preview":"doc/inline-svg/v024.svg","dynamic":false},{"id":"V025","path":"src/views/Search/CiyuDetail.vue","line":125,"preview":"doc/inline-svg/v025.svg","dynamic":false},{"path":"src/views/Alphabet/AlphabetIntroCard.vue","line":55,"id":"V026","preview":"doc/inline-svg/v026.svg","dynamic":false},{"path":"src/views/Developer/Hanzi/HanziSortable.vue","line":156,"id":"V027","preview":"doc/inline-svg/v027.svg","dynamic":false},{"id":"V028","path":"src/views/Developer/Hanzi/HanziSortable.vue","line":160,"preview":"doc/inline-svg/v028.svg","dynamic":false},{"path":"src/views/Alphabet/Alphabet-TcSc.vue","line":151,"id":"V029","preview":"doc/inline-svg/v029.svg","dynamic":true},{"id":"V030","path":"src/views/Developer/Hanzi/HanziEditor.vue","line":219,"preview":"doc/inline-svg/v030.svg","dynamic":false},{"path":"src/views/Developer/Pinyin/PinyinSectionEditor.vue","line":1068,"id":"V031","preview":"doc/inline-svg/v031.svg","dynamic":false},{"id":"V032","path":"src/views/Developer/Pinyin/PinyinSectionEditor.vue","line":1072,"preview":"doc/inline-svg/v032.svg","dynamic":false},{"id":"V033","path":"src/views/Developer/Pinyin/PinyinSectionEditor.vue","line":1115,"preview":"doc/inline-svg/v033.svg","dynamic":true},{"id":"V034","path":"src/views/Developer/Pinyin/PinyinSectionEditor.vue","line":1121,"preview":"doc/inline-svg/v034.svg","dynamic":false},{"path":"src/views/Developer/Pinyin/PinyinSectionEditor.vue","line":1132,"id":"V035","preview":"doc/inline-svg/v035.svg","dynamic":false},{"id":"V036","path":"src/views/Developer/Pinyin/PinyinSectionEditor.vue","line":1144,"preview":"doc/inline-svg/v036.svg","dynamic":false}],"icons":[{"id":"I001","format":"SVG","category":"其他素材","name":"其他素材 / 书写","path":"src/assets/书写.svg"},{"id":"I002","format":"SVG","category":"通用","name":"通用 / 外链","path":"src/assets/icons/外链.svg"},{"id":"I003","format":"SVG","category":"通用","name":"通用 / 字母","path":"src/assets/icons/字母.svg"},{"id":"I004","format":"SVG","category":"通用","name":"通用 / about","path":"src/assets/icons/about.svg"},{"id":"I005","format":"SVG","category":"通用","name":"通用 / audio","path":"src/assets/icons/audio.svg"},{"id":"I006","format":"SVG","category":"引述标签","name":"引述标签 / 代码","path":"src/assets/icons/blockquoteTag/代码.svg"},{"id":"I007","format":"SVG","category":"引述标签","name":"引述标签 / 观点","path":"src/assets/icons/blockquoteTag/观点.svg"},{"id":"I008","format":"SVG","category":"引述标签","name":"引述标签 / 医疗","path":"src/assets/icons/blockquoteTag/医疗.svg"},{"id":"I009","format":"SVG","category":"引述标签","name":"引述标签 / 朋友圈","path":"src/assets/icons/blockquoteTag/朋友圈.svg"},{"id":"I010","format":"SVG","category":"引述标签","name":"引述标签 / 补充","path":"src/assets/icons/blockquoteTag/补充.svg"},{"id":"I011","format":"SVG","category":"引述标签","name":"引述标签 / 便签","path":"src/assets/icons/blockquoteTag/便签.svg"},{"id":"I012","format":"SVG","category":"引述标签","name":"引述标签 / 聊天","path":"src/assets/icons/blockquoteTag/聊天.svg"},{"id":"I013","format":"SVG","category":"引述标签","name":"引述标签 / 警告","path":"src/assets/icons/blockquoteTag/警告.svg"},{"id":"I014","format":"SVG","category":"引述标签","name":"引述标签 / ChatGPT","path":"src/assets/icons/blockquoteTag/ChatGPT.svg"},{"id":"I015","format":"SVG","category":"日历与学习","name":"日历与学习 / book gray","path":"src/assets/icons/calendar/book-gray.svg"},{"id":"I016","format":"SVG","category":"日历与学习","name":"日历与学习 / book","path":"src/assets/icons/calendar/book.svg"},{"id":"I017","format":"SVG","category":"日历与学习","name":"日历与学习 / bookmark","path":"src/assets/icons/calendar/bookmark.svg"},{"id":"I018","format":"SVG","category":"通用","name":"通用 / close disabled","path":"src/assets/icons/close-disabled.svg"},{"id":"I019","format":"SVG","category":"通用","name":"通用 / close","path":"src/assets/icons/close.svg"},{"id":"I020","format":"SVG","category":"通用","name":"通用 / copy","path":"src/assets/icons/copy.svg"},{"id":"I021","format":"SVG","category":"通用","name":"通用 / developer","path":"src/assets/icons/developer.svg"},{"id":"I022","format":"SVG","category":"通用","name":"通用 / download","path":"src/assets/icons/download.svg"},{"id":"I023","format":"SVG","category":"通用","name":"通用 / exit dictionary","path":"src/assets/icons/exit-dictionary.svg"},{"id":"I024","format":"SVG","category":"通用","name":"通用 / eye closed","path":"src/assets/icons/eye-closed.svg"},{"id":"I025","format":"SVG","category":"通用","name":"通用 / eye open","path":"src/assets/icons/eye-open.svg"},{"id":"I026","format":"SVG","category":"通用","name":"通用 / git branch","path":"src/assets/icons/git-branch.svg"},{"id":"I027","format":"SVG","category":"通用","name":"通用 / github","path":"src/assets/icons/github.svg"},{"id":"I028","format":"SVG","category":"通用","name":"通用 / group","path":"src/assets/icons/group.svg"},{"id":"I029","format":"PNG","category":"通用","name":"通用 / hanlp","path":"src/assets/icons/hanlp.png"},{"id":"I030","format":"SVG","category":"通用","name":"通用 / icp","path":"src/assets/icons/icp.svg"},{"id":"I031","format":"SVG","category":"通用","name":"通用 / import arrow down","path":"src/assets/icons/import-arrow-down.svg"},{"id":"I032","format":"SVG","category":"通用","name":"通用 / import arrow up","path":"src/assets/icons/import-arrow-up.svg"},{"id":"I033","format":"SVG","category":"通用","name":"通用 / import bind","path":"src/assets/icons/import-bind.svg"},{"id":"I034","format":"SVG","category":"通用","name":"通用 / import filter","path":"src/assets/icons/import-filter.svg"},{"id":"I035","format":"SVG","category":"通用","name":"通用 / import sort","path":"src/assets/icons/import-sort.svg"},{"id":"I036","format":"SVG","category":"通用","name":"通用 / import table","path":"src/assets/icons/import-table.svg"},{"id":"I037","format":"SVG","category":"通用","name":"通用 / import upload","path":"src/assets/icons/import-upload.svg"},{"id":"I038","format":"SVG","category":"通用","name":"通用 / information","path":"src/assets/icons/information.svg"},{"id":"I039","format":"PNG","category":"语言方言","name":"语言方言 / ced mipmap","path":"src/assets/icons/LanguageAndDialect/ced_mipmap.png"},{"id":"I040","format":"PNG","category":"语言方言","name":"语言方言 / cendu rc","path":"src/assets/icons/LanguageAndDialect/cendu_rc.png"},{"id":"I041","format":"PNG","category":"语言方言","name":"语言方言 / chengdulogo","path":"src/assets/icons/LanguageAndDialect/chengdulogo.png"},{"id":"I042","format":"SVG","category":"语言方言","name":"语言方言 / down","path":"src/assets/icons/LanguageAndDialect/down.svg"},{"id":"I043","format":"PNG","category":"语言方言","name":"语言方言 / lac mipmap","path":"src/assets/icons/LanguageAndDialect/lac_mipmap.png"},{"id":"I044","format":"PNG","category":"语言方言","name":"语言方言 / lancong rc","path":"src/assets/icons/LanguageAndDialect/lancong_rc.png"},{"id":"I045","format":"PNG","category":"语言方言","name":"语言方言 / nam","path":"src/assets/icons/LanguageAndDialect/nam.png"},{"id":"I046","format":"SVG","category":"语言方言","name":"语言方言 / sc","path":"src/assets/icons/LanguageAndDialect/sc.svg"},{"id":"I047","format":"SVG","category":"语言方言","name":"语言方言 / tc","path":"src/assets/icons/LanguageAndDialect/tc.svg"},{"id":"I048","format":"SVG","category":"语言方言","name":"语言方言 / transfer dialect","path":"src/assets/icons/LanguageAndDialect/transfer_dialect.svg"},{"id":"I049","format":"SVG","category":"语言方言","name":"语言方言 / transfer sc tc","path":"src/assets/icons/LanguageAndDialect/transfer_sc_tc.svg"},{"id":"I050","format":"SVG","category":"语言方言","name":"语言方言 / yes","path":"src/assets/icons/LanguageAndDialect/yes.svg"},{"id":"I051","format":"SVG","category":"通用","name":"通用 / mode","path":"src/assets/icons/mode.svg"},{"id":"I052","format":"SVG","category":"通用","name":"通用 / move","path":"src/assets/icons/move.svg"},{"id":"I053","format":"SVG","category":"通用","name":"通用 / nav study","path":"src/assets/icons/nav-study.svg"},{"id":"I054","format":"SVG","category":"拼音","name":"拼音 / ipa","path":"src/assets/icons/pinyin/ipa.svg"},{"id":"I055","format":"SVG","category":"拼音","name":"拼音 / keyboard","path":"src/assets/icons/pinyin/keyboard.svg"},{"id":"I056","format":"SVG","category":"拼音","name":"拼音 / mandarin","path":"src/assets/icons/pinyin/mandarin.svg"},{"id":"I057","format":"SVG","category":"拼音","name":"拼音 / question","path":"src/assets/icons/pinyin/question.svg"},{"id":"I058","format":"SVG","category":"通用","name":"通用 / plus white","path":"src/assets/icons/plus-white.svg"},{"id":"I059","format":"SVG","category":"通用","name":"通用 / qq","path":"src/assets/icons/qq.svg"},{"id":"I060","format":"SVG","category":"通用","name":"通用 / random","path":"src/assets/icons/random.svg"},{"id":"I061","format":"SVG","category":"通用","name":"通用 / refresh","path":"src/assets/icons/refresh.svg"},{"id":"I062","format":"SVG","category":"通用","name":"通用 / save","path":"src/assets/icons/save.svg"},{"id":"I063","format":"SVG","category":"通用","name":"通用 / search","path":"src/assets/icons/search.svg"},{"id":"I064","format":"SVG","category":"通用","name":"通用 / set","path":"src/assets/icons/set.svg"},{"id":"I065","format":"SVG","category":"设置","name":"设置 / list","path":"src/assets/icons/settings/list.svg"},{"id":"I066","format":"SVG","category":"设置","name":"设置 / pinyin","path":"src/assets/icons/settings/pinyin.svg"},{"id":"I067","format":"SVG","category":"设置","name":"设置 / zhuyin","path":"src/assets/icons/settings/zhuyin.svg"},{"id":"I068","format":"SVG","category":"特殊状态","name":"特殊状态 / book","path":"src/assets/icons/special/book.svg"},{"id":"I069","format":"SVG","category":"特殊状态","name":"特殊状态 / feedback","path":"src/assets/icons/special/feedback.svg"},{"id":"I070","format":"SVG","category":"特殊状态","name":"特殊状态 / half right","path":"src/assets/icons/special/half-right.svg"},{"id":"I071","format":"SVG","category":"特殊状态","name":"特殊状态 / idea","path":"src/assets/icons/special/idea.svg"},{"id":"I072","format":"SVG","category":"特殊状态","name":"特殊状态 / none","path":"src/assets/icons/special/none.svg"},{"id":"I073","format":"SVG","category":"特殊状态","name":"特殊状态 / true","path":"src/assets/icons/special/true.svg"},{"id":"I074","format":"SVG","category":"通用","name":"通用 / to down","path":"src/assets/icons/to-down.svg"},{"id":"I075","format":"SVG","category":"通用","name":"通用 / to left","path":"src/assets/icons/to-left.svg"},{"id":"I076","format":"SVG","category":"通用","name":"通用 / to right","path":"src/assets/icons/to-right.svg"},{"id":"I077","format":"SVG","category":"通用","name":"通用 / to up","path":"src/assets/icons/to-up.svg"},{"id":"I078","format":"SVG","category":"通用","name":"通用 / ungroup","path":"src/assets/icons/ungroup.svg"},{"id":"I079","format":"SVG","category":"通用","name":"通用 / vite","path":"src/assets/icons/vite.svg"},{"id":"I080","format":"SVG","category":"通用","name":"通用 / vue","path":"src/assets/icons/vue.svg"},{"id":"I081","format":"SVG","category":"通用","name":"通用 / zoom in","path":"src/assets/icons/zoom-in.svg"},{"id":"I082","format":"SVG","category":"通用","name":"通用 / zoom out","path":"src/assets/icons/zoom-out.svg"},{"id":"I083","format":"PNG","category":"其他图片","name":"其他图片 / create","path":"src/assets/images/create.png"},{"id":"I084","format":"SVG","category":"品牌标识旧版","name":"品牌标识旧版 / yuzhangci icon","path":"src/assets/images/logov1/yuzhangci-icon.svg"},{"id":"I085","format":"SVG","category":"品牌标识旧版","name":"品牌标识旧版 / yuzhangci","path":"src/assets/images/logov1/yuzhangci.svg"},{"id":"I086","format":"SVG","category":"品牌标识新版","name":"品牌标识新版 / yuzhangci2 original","path":"src/assets/images/logov2/yuzhangci2-original.svg"},{"id":"I087","format":"PNG","category":"品牌标识新版","name":"品牌标识新版 / yuzhangci2 rounded","path":"src/assets/images/logov2/yuzhangci2-rounded.png"},{"id":"I088","format":"SVG","category":"品牌标识新版","name":"品牌标识新版 / yuzhangci2 transparent","path":"src/assets/images/logov2/yuzhangci2-transparent.svg"},{"id":"I089","format":"SVG","category":"品牌标识新版","name":"品牌标识新版 / yuzhangci2 white","path":"src/assets/images/logov2/yuzhangci2-white.svg"}]}</script>
+  <script>
+    const { icons, inline } = JSON.parse(document.getElementById('catalog-data').textContent);
+    const search = document.getElementById('search');
+    const category = document.getElementById('category');
+    const grid = document.getElementById('grid');
+    const inlineList = document.getElementById('inline');
+    const element = (tag, className, text) => { const el = document.createElement(tag); el.className = className; if (text !== undefined) el.textContent = text; return el; };
+    for (const name of [...new Set(icons.map(item => item.category))].sort((a, b) => a.localeCompare(b, 'zh-CN'))) {
+      const option = element('option', '', name); option.value = name; category.append(option);
+    }
+    function render() {
+      const query = search.value.trim().toLocaleLowerCase();
+      const shown = icons.filter(item => (!category.value || item.category === category.value) && (!query || `${item.id} ${item.name} ${item.path}`.toLocaleLowerCase().includes(query)));
+      grid.replaceChildren(...shown.map(item => {
+        const card = element('article', 'card');
+        const preview = element('div', 'preview' + (item.category.startsWith('品牌') ? ' large' : ''));
+        const image = element('img', ''); image.src = '../' + item.path; image.alt = item.name; image.loading = 'lazy'; preview.append(image, element('span', 'id', item.id));
+        const meta = element('div', 'meta'); const top = element('div', 'top');
+        top.append(element('span', 'format', item.format));
+        meta.append(top, element('div', 'name', item.name), element('div', 'path', item.path));
+        const actions = element('div', 'actions'); const copy = element('button', '', '复制编号'); copy.type = 'button';
+        copy.onclick = async () => { try { await navigator.clipboard.writeText(item.id); copy.textContent = '已复制'; setTimeout(() => copy.textContent = '复制编号', 1500); } catch { copy.textContent = item.id; } };
+        const open = element('a', '', '查看文件'); open.href = '../' + item.path; open.target = '_blank';
+        actions.append(copy, open); meta.append(actions); card.append(preview, meta); return card;
+      }));
+      document.getElementById('empty').hidden = shown.length > 0;
+      document.getElementById('count').textContent = `${shown.length} / ${icons.length} 个图片图标 · ${inline.length} 处内嵌 SVG`;
+      inlineList.replaceChildren(...inline.filter(item => !query || `${item.id} ${item.path}`.toLocaleLowerCase().includes(query)).map(item => {
+        const row = element('article', 'card inline-item');
+        const preview = element('div', 'preview');
+        if (item.id === 'V001') preview.append(element('span', 'hint', '运行时生成'));
+        else { const image = element('img', ''); image.src = '../' + item.preview; image.alt = item.id; image.loading = 'lazy'; preview.append(image); }
+        preview.append(element('span', 'id', item.id));
+        const meta = element('div', 'meta'); const top = element('div', 'top'); top.append(element('span', 'format', item.dynamic ? '动态' : 'SVG'));
+        meta.append(top, element('div', 'name', item.path.split('/').at(-1).replace('.vue', '')), element('div', 'path', `${item.path}:${item.line}`));
+        const actions = element('div', 'actions'); const source = element('a', '', '查看源码'); source.href = `../${item.path}#L${item.line}`;
+        const file = element('a', '', '查看快照'); file.href = '../' + item.preview; file.target = '_blank';
+        actions.append(source, file); meta.append(actions); row.append(preview, meta); return row;
+      }));
+    }
+    search.addEventListener('input', render); category.addEventListener('change', render); render();
+  </script>
+</body>
+</html>

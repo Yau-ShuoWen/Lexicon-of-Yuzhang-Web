@@ -25,7 +25,7 @@ const groups = [
   { title: '语言学', icon: Collection, items: [
     { labelKey: 'pronunciation_audit.title', path: 'pronunciation-audit' },
     { label: '编辑汉字', path: 'hanzi-filter', matches: ['hanzi-filter', 'hanzi-editor', 'hanzi-creator'] },
-    { label: '导入汉字', path: 'reference-tsv' },
+    { label: '导入汉字', path: 'import-hanzi' },
     { label: '编辑词语', path: 'ciyu-filter', matches: ['ciyu-filter', 'ciyu-editor', 'ciyu-creator'] },
     { label: '导入词语', path: 'pending/import-ciyu' },
     { label: '编辑例句', path: 'pending/examples' },

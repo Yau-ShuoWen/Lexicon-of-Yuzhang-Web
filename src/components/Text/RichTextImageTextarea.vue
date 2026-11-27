@@ -34,6 +34,8 @@ const props = defineProps({
   ownerId: { type: [String, Number], default: null },
   placeholder: { type: String, default: '' },
   imagesEnabled: { type: Boolean, default: true },
+  embedded: { type: Boolean, default: false },
+  disabled: { type: Boolean, default: false },
   localImages: { type: Boolean, default: false },
   images: { type: Object, default: () => ({}) }
 })
@@ -180,6 +182,9 @@ let internalDragActive = false
 const editorHovered = ref(false)
 const fullPreview = ref(false)
 const fullPreviewBody = ref(null)
+const plainMode = ref(false)
+const plainText = ref('')
+const plainTextarea = ref(null)
 
 function renderFullPreview() {
   const body = fullPreviewBody.value
@@ -194,7 +199,28 @@ function renderFullPreview() {
 function toggleFullPreview() {
   fullPreview.value = !fullPreview.value
   if (fullPreview.value) { closeInsertMenu(); nextTick(renderFullPreview) }
-  else nextTick(() => editor.value?.commands.focus())
+  else nextTick(() => plainMode.value ? plainTextarea.value?.focus() : editor.value?.commands.focus())
+}
+function togglePlainMode() {
+  fullPreview.value = false
+  if (plainMode.value) {
+    editor.value?.commands.setContent(toDocument(plainText.value), { emitUpdate: false })
+    plainMode.value = false
+    if (!props.embedded) nextTick(() => editor.value?.commands.focus())
+  } else {
+    plainText.value = fromDocument()
+    fullPreview.value = false
+    closeInsertMenu()
+    formatBubble.value = null
+    plainMode.value = true
+    if (!props.embedded) nextTick(() => plainTextarea.value?.focus())
+  }
+}
+function updatePlainText(event) {
+  plainText.value = event.target.value
+  emittedValues.add(plainText.value)
+  if (emittedValues.size > 100) emittedValues.delete(emittedValues.values().next().value)
+  emit('update:modelValue', plainText.value)
 }
 function openFullPreviewImage(event) {
   const image = event.target.closest?.('.rt-picture img[data-image-id]')
@@ -435,6 +461,7 @@ function fromDocument() {
   return (editor.value?.getJSON().content || []).map(textOf).join('\n')
 }
 function updateModel() {
+  if (plainMode.value) return
   const value = fromDocument()
   emittedValues.add(value)
   if (emittedValues.size > 100) emittedValues.delete(emittedValues.values().next().value)
@@ -1440,9 +1467,12 @@ function onViewerKeydown(event) {
   else if (event.key === '-') { event.preventDefault(); setZoom(zoom.value - .1) }
 }
 function onPreviewShortcut(event) {
-  if (event.key !== 'F2' || event.repeat || previewId.value || !editorHovered.value) return
+  if (props.embedded) return
+  if (!['F2', 'F4'].includes(event.key) || event.repeat || previewId.value || !editorHovered.value) return
+  if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return
   event.preventDefault()
-  toggleFullPreview()
+  if (event.key === 'F4') togglePlainMode()
+  else toggleFullPreview()
 }
 
 const RichFormat = Mark.create({
@@ -1986,7 +2016,7 @@ function insertExistingImage(image) {
   } }).run()
   emit('image-added', image)
 }
-defineExpose({ chooseImage, insertExistingImage })
+defineExpose({ chooseImage, insertExistingImage, setPlainMode: value => { if (plainMode.value !== value) togglePlainMode() }, focusEditor: () => plainMode.value ? plainTextarea.value?.focus() : editor.value?.commands.focus() })
 onMounted(() => {
   window.addEventListener('keydown', onPreviewShortcut)
   window.addEventListener('keydown', onInsertMenuKeydown)
@@ -1997,6 +2027,7 @@ onMounted(() => {
   window.addEventListener('pointercancel', onSelectionPointerEnd)
   editor.value = new Editor({
     content: toDocument(props.modelValue),
+    editable: !props.disabled,
     extensions: [StarterKit.configure({
       bold: false, blockquote: false, bulletList: false, code: false, codeBlock: false,
       dropcursor: false,
@@ -2163,10 +2194,13 @@ onMounted(() => {
 })
 onUnmounted(() => { finishBoxDrag(); cancelAnimationFrame(formatBubbleFrame); window.removeEventListener('keydown', onPreviewShortcut); window.removeEventListener('keydown', onInsertMenuKeydown); window.removeEventListener('scroll', refreshMobileInsertButton, true); window.removeEventListener('pointermove', moveTableCornerDrag); window.removeEventListener('pointerup', onSelectionPointerEnd); window.removeEventListener('pointercancel', onSelectionPointerEnd); document.removeEventListener('pointerdown', onOutsideInsertMenu); for (const timer of retryTimers.values()) clearTimeout(timer); if (fullPreviewBody.value) clearDiaryTableShadows(fullPreviewBody.value); editor.value?.destroy() })
 watch(() => props.modelValue, value => {
-  if (emittedValues.has(value) || !editor.value || value === fromDocument()) return
+  if (emittedValues.has(value)) return
+  if (plainMode.value) { plainText.value = value; return }
+  if (!editor.value || value === fromDocument()) return
   emittedValues.clear()
   editor.value.commands.setContent(toDocument(value), { emitUpdate: false })
 })
+watch(() => props.disabled, value => editor.value?.setEditable(!value))
 watch(() => props.images, images => {
   for (const [id, image] of Object.entries(images)) setImageInDocument(id, image)
 }, { deep: true })
@@ -2174,18 +2208,19 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 </script>
 
 <template>
-  <div class="rich-image-editor" :class="{ 'rich-image-editor--dragging': dragging }" @pointerenter="editorHovered = true" @pointerleave="editorHovered = false" @pointerdown="onEditorPointerDown" @dragover="onFileDragOver" @dragleave="onFileDragLeave" @drop="dragging = false">
-    <div class="rich-image-editor__head"><span>正文</span><span class="rich-image-editor__head-actions"><button type="button" @click="toggleFullPreview">{{ fullPreview ? '继续编辑' : '预览正文' }}</button><button v-if="imagesEnabled && !fullPreview" type="button" @click="chooseImage">{{ uploading ? '继续上传图片' : '上传图片' }}</button></span></div>
-    <div v-show="!fullPreview" class="rich-image-editor__workarea"><EditorContent :editor="editor" /></div>
+  <div class="rich-image-editor" :class="{ 'rich-image-editor--dragging': dragging, 'rich-image-editor--embedded': embedded }" @pointerenter="editorHovered = true" @pointerleave="editorHovered = false" @pointerdown="onEditorPointerDown" @dragover="onFileDragOver" @dragleave="onFileDragLeave" @drop="dragging = false">
+    <div v-if="!embedded" class="rich-image-editor__head"><span>正文</span><span class="rich-image-editor__head-actions"><button type="button" title="F4" @click="togglePlainMode">{{ plainMode ? '富文本' : '纯文本' }}</button><button type="button" @click="toggleFullPreview">{{ fullPreview ? '继续编辑' : '预览正文' }}</button><button v-if="imagesEnabled && !fullPreview && !plainMode" type="button" @click="chooseImage">{{ uploading ? '继续上传图片' : '上传图片' }}</button></span></div>
+    <div v-show="!fullPreview && !plainMode" class="rich-image-editor__workarea"><EditorContent :editor="editor" /></div>
+    <textarea v-show="!fullPreview && plainMode" ref="plainTextarea" class="rich-image-editor__plain-text" :value="plainText" :placeholder="placeholder" :disabled="disabled" spellcheck="false" @input="updatePlainText" />
     <div v-show="fullPreview" ref="fullPreviewBody" class="diary-inline-preview" aria-label="日记正文预览" @click="openFullPreviewImage" @contextmenu="onFullPreviewContextMenu" />
-    <div v-if="imagesEnabled" class="rich-image-editor__hint">{{ fullPreview ? (isMobile ? '点击继续编辑返回正文。' : '右键图片可调整大小；按 F2 或点击继续编辑返回正文。') : isMobile ? '在正文光标旁点＋插入图片或图片组；双击图片调整大小或删除。' : '在正文中右键插入图片或图片组，右键图片可调整大小或删除；单击图片预览。按 F2 可切换预览。' }}</div>
+    <div v-if="imagesEnabled && !plainMode && !embedded" class="rich-image-editor__hint">{{ fullPreview ? (isMobile ? '点击继续编辑返回正文。' : '右键图片可调整大小；按 F2 或点击继续编辑返回正文。') : isMobile ? '在正文光标旁点＋插入图片或图片组；双击图片调整大小或删除。' : '在正文中右键插入图片或图片组，右键图片可调整大小或删除；单击图片预览。按 F2 可切换预览。' }}</div>
     <input v-if="imagesEnabled" ref="fileInput" type="file" accept="image/*" class="rich-image-editor__file-input" @change="upload($event.target.files[0], isMobile && pendingInsertPosition === null, pendingInsertPosition)" />
     <Teleport to="body">
-      <div v-if="formatBubble && !fullPreview" class="rich-image-editor__format-bubble" :style="{ left: `${formatBubble.x}px`, top: `${formatBubble.y}px` }" role="toolbar" aria-label="文字格式" @mousedown.prevent>
+      <div v-if="formatBubble && !fullPreview && !plainMode" class="rich-image-editor__format-bubble" :style="{ left: `${formatBubble.x}px`, top: `${formatBubble.y}px` }" role="toolbar" aria-label="文字格式" @mousedown.prevent>
         <button v-for="format in textFormats.filter(item => item.key !== 'h1' || formatBubble.wholeLine)" :key="format.key" type="button" :class="[`rich-image-editor__format-button--${format.key}`, { 'is-active': formatBubble.key === format.key }]" :aria-label="format.label" :title="format.label" :disabled="!!formatBubble.key" @click="formatSelectedText(format.key)"><span>{{ format.glyph }}</span></button>
         <button v-if="formatBubble.key" type="button" class="rich-image-editor__format-cancel" :aria-label="`取消${textFormats.find(item => item.key === formatBubble.key)?.label || '格式'}`" :title="`取消${textFormats.find(item => item.key === formatBubble.key)?.label || '格式'}`" @click="formatSelectedText(formatBubble.key)"><img :src="closeIcon" alt="" /></button>
       </div>
-      <button v-if="imagesEnabled && mobileInsertButton && !insertMenu && !fullPreview" type="button" class="rich-image-editor__mobile-insert" :style="{ left: `${mobileInsertButton.x}px`, top: `${mobileInsertButton.y}px` }" aria-label="插入图片或图片组" @pointerdown.prevent @click="openMobileInsertMenu">＋</button>
+      <button v-if="imagesEnabled && mobileInsertButton && !insertMenu && !fullPreview && !plainMode" type="button" class="rich-image-editor__mobile-insert" :style="{ left: `${mobileInsertButton.x}px`, top: `${mobileInsertButton.y}px` }" aria-label="插入图片或图片组" @pointerdown.prevent @click="openMobileInsertMenu">＋</button>
       <div v-if="insertMenu" class="rich-image-editor__insert-menu" :style="{ left: `${insertMenu.x}px`, top: `${insertMenu.y}px` }" role="menu" :aria-label="insertMenu.kind === 'image' ? '图片操作' : '插入内容'">
         <template v-if="insertMenu.kind === 'image'">
           <div class="rich-image-editor__menu-heading">图片大小 <span>{{ activeImageWidth }}px</span></div>
@@ -2261,6 +2296,7 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 .rich-image-editor__format-bubble button:disabled { opacity: .35; cursor: default; }
 .rich-image-editor__workarea { min-width: 0; }
 .rich-image-editor__workarea > div { min-width: 0; }
+.rich-image-editor__plain-text { display: block; box-sizing: border-box; width: 100%; min-height: 320px; padding: 12px; border: 1px solid #cad8cc; border-radius: 4px; background: #fff; color: var(--color-text); font: inherit; line-height: 1.6; resize: vertical; }
 .rich-image-editor__insert-menu { position: fixed; z-index: 3000; display: grid; min-width: 168px; padding: 4px; border: 1px solid #d5d9d5; border-radius: 7px; background: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, .15); color: #252a31; font-size: 13px; line-height: 1.35; }
 .rich-image-editor__insert-menu button { min-height: 29px; padding: 5px 12px; border: 0; border-radius: 3px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .rich-image-editor__insert-menu:has(.rich-image-editor__quote-option) { max-height: min(390px, 75vh); overflow-y: auto; }
@@ -2294,6 +2330,9 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 .rich-image-editor button, .diary-image-viewer button { padding: 5px 10px; border: 1px solid #cad8cc; border-radius: 6px; background: #fff; color: var(--color-text); cursor: pointer; }
 .rich-image-editor :deep(.rich-image-editor__body) { box-sizing: border-box; min-height: 360px; padding: 14px; border: 1px solid #cad8cc; border-radius: 8px; background: #fff; color: #252a31; font-size: 17px; line-height: 1.8; overflow-wrap: anywhere; outline: none; counter-reset: rich-editor-ordered; }
 .rich-image-editor :deep(.rich-image-editor__body:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.rich-image-editor.rich-image-editor--embedded :deep(.rich-image-editor__body), .rich-image-editor.rich-image-editor--embedded .rich-image-editor__plain-text { min-height: 0; border: 1px solid #c8d2ca; border-radius: 10px; background: #fbfcfa; color: #203228; font: inherit; font-weight: 400; line-height: 1.6; }
+.rich-image-editor.rich-image-editor--embedded :deep(.rich-image-editor__body:focus), .rich-image-editor.rich-image-editor--embedded .rich-image-editor__plain-text:focus { border-color: #37744d; outline: none; box-shadow: 0 0 0 3px rgba(55, 116, 77, .11); }
+.rich-image-editor.rich-image-editor--embedded :deep(.rich-image-editor__body[contenteditable="false"]), .rich-image-editor.rich-image-editor--embedded .rich-image-editor__plain-text:disabled { color: #89958c; background: #f0f3f0; }
 .rich-image-editor :deep(.rich-image-editor__body .ProseMirror-gapcursor::after) { top: -1px; width: 0; height: 1.5em; border-top: 0; border-left: 2px solid #316ac5; }
 .rich-image-editor :deep(.rich-image-editor__body p) { margin: 0; min-height: 1.55em; }
 .rich-image-editor :deep(.rich-image-editor__body p[data-list-type]) { text-indent: 1.1em hanging; }

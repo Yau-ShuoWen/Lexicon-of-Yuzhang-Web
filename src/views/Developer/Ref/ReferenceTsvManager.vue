@@ -14,6 +14,8 @@ import arrowUpIcon from '../../../assets/icons/import-arrow-up.svg'
 import arrowDownIcon from '../../../assets/icons/import-arrow-down.svg'
 import bindIcon from '../../../assets/icons/import-bind.svg'
 import uploadIcon from '../../../assets/icons/import-upload.svg'
+import detailArrowRight from '../../../assets/icons/to-right.svg'
+import detailArrowDown from '../../../assets/icons/to-down.svg'
 import { attachTableScrollShadow } from '../../../utils/richText/tableScrollShadow.js'
 
 const base = '/api/admin/reference-tsv/versions'
@@ -28,6 +30,13 @@ const dragging = ref(false)
 const busyId = ref('')
 const editingId = ref('')
 const editingName = ref('')
+const expandedVersionIds = ref(new Set())
+function toggleVersionDetails(id) {
+  const next = new Set(expandedVersionIds.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  expandedVersionIds.value = next
+}
 const uploading = ref(false)
 const loading = ref(false)
 const auditing = ref(false)
@@ -52,6 +61,7 @@ const pageTabs = [
   {value: 'versions', label: '版本列表'},
 ]
 const comparedVersionIds = ref([])
+const comparisonMode = ref(false)
 const comparedVersions = computed(() => comparedVersionIds.value
   .map(id => versions.value.find(item => item.id === id)).filter(Boolean)
   .sort((a, b) => new Date(a.uploadedAt) - new Date(b.uploadedAt)))
@@ -59,6 +69,10 @@ function toggleComparedVersion(id) {
   comparedVersionIds.value = comparedVersionIds.value.includes(id)
     ? comparedVersionIds.value.filter(value => value !== id)
     : [...comparedVersionIds.value.slice(-1), id]
+}
+function toggleComparisonMode() {
+  comparisonMode.value = !comparisonMode.value
+  if (!comparisonMode.value) comparedVersionIds.value = []
 }
 const searchText = ref('')
 const query = ref('')
@@ -657,11 +671,18 @@ onBeforeUnmount(() => {
         </button>
       </div>
       </div>
+      <div class="versions-main">
       <div class="version-list">
+      <div class="version-list-header">
+        <h3>已有版本</h3>
+        <button type="button" :disabled="versions.length < 2" @click="toggleComparisonMode">{{ comparisonMode ? '结束比较' : '比较版本' }}</button>
+      </div>
+      <p v-if="comparisonMode" class="comparison-hint">在列表中选择两个版本进行比较</p>
       <p v-if="!versions.length">还没有上传版本。</p>
       <template v-else>
+        <div class="version-items">
         <div v-for="item in versions" :key="item.id" class="version-item" :class="{'version-item--selected': item.id === selectedId}">
-          <label class="version-compare-choice"><input type="checkbox" :checked="comparedVersionIds.includes(item.id)" :aria-label="`选择${titleOf(item)}比较版本差异`" @change="toggleComparedVersion(item.id)" /><span>比较</span></label>
+          <label v-if="comparisonMode" class="version-compare-choice"><input type="checkbox" :checked="comparedVersionIds.includes(item.id)" :aria-label="`选择${titleOf(item)}进行比较`" @change="toggleComparedVersion(item.id)" /></label>
           <div class="version-info">
             <div v-if="editingId === item.id" class="controls rename-controls">
               <input v-model="editingName" maxlength="80" aria-label="版本名称" @keyup.enter="rename(item)" />
@@ -669,25 +690,26 @@ onBeforeUnmount(() => {
               <button @click="editingId = ''">取消</button>
             </div>
             <strong v-else>{{ titleOf(item) }} <span v-if="item.locked" class="lock-tag">已锁定</span></strong>
-            <span class="hint">{{ formatDate(item.uploadedAt) }} · {{ item.originalName }} · {{ item.rowCount }} 行</span>
           </div>
+          <button type="button" class="version-view" :disabled="item.id === selectedId" @click="selectedId = item.id; changeVersion()">{{ item.id === selectedId ? '当前版本' : '查看' }}</button>
+          <button type="button" class="version-detail-toggle" :aria-expanded="expandedVersionIds.has(item.id)" :aria-label="`${expandedVersionIds.has(item.id) ? '收起' : '展开'}${titleOf(item)}详细信息`" @click="toggleVersionDetails(item.id)"><img :src="expandedVersionIds.has(item.id) ? detailArrowDown : detailArrowRight" alt="" /></button>
+          <div v-if="expandedVersionIds.has(item.id)" class="version-details">
+          <p class="hint">{{ formatDate(item.uploadedAt) }} · {{ item.originalName }} · {{ item.rowCount }} 行</p>
           <div class="controls version-actions">
-            <button :class="{'primary': item.id === selectedId}" @click="selectedId = item.id; changeVersion()">查看</button>
             <button :disabled="busyId === item.id" @click="startRename(item)">改名</button>
             <button :disabled="busyId === item.id" @click="toggleLock(item)">{{ item.locked ? '解锁' : '锁定' }}</button>
             <button class="danger" :disabled="item.locked || busyId === item.id" @click="remove(item)">删除</button>
           </div>
+          </div>
+        </div>
         </div>
       </template>
       </div>
       </div>
-      <div class="version-comparison panel">
-      <h2>版本差异</h2>
-      <p v-if="comparedVersions.length < 2">在右侧列表中选择两个版本进行比较。</p>
-      <template v-else>
+      <div v-if="comparisonMode && comparedVersions.length === 2" class="version-comparison panel">
         <p class="hint">旧版：{{ titleOf(comparedVersions[0]) }} → 新版：{{ titleOf(comparedVersions[1]) }}</p>
         <ReferenceTsvCompare :from-id="comparedVersions[0].id" :to-id="comparedVersions[1].id" />
-      </template>
+      </div>
       </div>
     </section>
 
@@ -838,10 +860,17 @@ onBeforeUnmount(() => {
 .version-upload { box-sizing: border-box; width: 100%; padding: 18px; border: 1px solid #dce6dd; border-radius: 12px; background: #fff; }
 .versions-panel { margin-top: 20px; }
 .versions-layout { display: grid; grid-template-columns: minmax(300px, 390px) minmax(0, 1fr); align-items: start; gap: 18px; }
-.version-list { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.version-comparison { margin-top: 18px; }
-.version-compare-choice { display: flex; flex: none; align-items: center; gap: 5px; cursor: pointer; }
-.version-compare-choice input { width: 18px; height: 18px; accent-color: #397a48; }
+.versions-main { min-width: 0; }
+.version-list { min-width: 0; border: 1px solid #dce6dd; border-radius: 12px; background: #fff; }
+.version-list-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e5ebe6; }
+.version-list-header h3 { margin: 0; font-size: 1.1rem; }
+.version-list-header button, .version-view { padding: 5px 10px; border: 1px solid #9bb8a1; border-radius: 7px; background: #fff; color: #2d6840; cursor: pointer; }
+.version-list-header button:disabled, .version-view:disabled { opacity: .55; cursor: default; }
+.comparison-hint { margin: 0; padding: 8px 16px; border-bottom: 1px solid #e5ebe6; color: #56665a; font-size: .88rem; }
+.version-list > p:not(.comparison-hint) { margin: 16px 18px; }
+.version-comparison { grid-column: 1 / -1; min-width: 0; margin-top: 0; }
+.version-compare-choice { display: flex; align-items: center; cursor: pointer; }
+.version-compare-choice input { width: 18px; height: 18px; margin: 0; accent-color: #397a48; }
 .versions-panel > p { margin: 0; }
 .version-upload h3 { margin: 0 0 12px; font-size: 1.1rem; }
 .original-table-button { display: inline-flex; align-items: center; gap: 6px; }
@@ -890,12 +919,17 @@ onBeforeUnmount(() => {
 .upload-actions input { min-width: 0; flex: 1; }
 .controls .upload-icon-button { display: grid; place-items: center; flex: none; box-sizing: border-box; width: 44px; height: 38px; min-height: 38px; padding: 7px; }
 .upload-icon-button img { display: block; width: 24px; height: 24px; filter: brightness(0) invert(1); }
-.version-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; box-sizing: border-box; width: 100%; padding: 16px 18px; border: 1px solid #dce6dd; border-radius: 12px; background: #fff; }
-.version-item--selected { border-color: #9bb8a1; }
-.version-info { min-width: 0; }
+.version-item { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #e5ebe6; }
+.version-item:last-child { border-bottom: 0; }
+.version-item--selected { background: #f5faf6; }
+.version-info { min-width: 0; flex: 1; }
 .version-info strong, .version-info .hint { display: block; overflow-wrap: anywhere; }
 .version-info .hint { margin: 5px 0 0; }
-.version-actions { flex-shrink: 0; }
+.version-detail-toggle { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.version-detail-toggle img { display: block; width: 11px; height: 11px; }
+.version-details { flex-basis: 100%; color: #56665a; }
+.version-details .hint { margin: 10px 0; overflow-wrap: anywhere; }
+.version-actions { margin: 0; }
 .lock-tag { padding: 2px 7px; border-radius: 10px; background: #e5eee7; color: #397a48; font-size: .75rem; }
 .rename-controls { margin: 0; }
 .search-controls input { min-width: 240px; }
@@ -926,6 +960,5 @@ th, td { border: 1px solid #ddd; padding: 7px 10px; text-align: left; vertical-a
 th { background: var(--el-fill-color-light, #f5f5f5); position: sticky; top: 0; }
 @media (max-width: 700px) {
   .versions-layout { grid-template-columns: minmax(0, 1fr); }
-  .version-item { align-items: flex-start; flex-direction: column; }
 }
 </style>

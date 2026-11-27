@@ -162,9 +162,7 @@ onBeforeUnmount(() => {
       <template v-for="item in navItems" :key="item.id">
         <button v-if="item.id === 'more'" type="button" class="nav-link" :class="{ 'nav-link--active': selectedTab === item.id }" :aria-expanded="moreOpen" aria-controls="main-nav-more" @click="moreOpen = !moreOpen">
           <span v-formatted-text="$t(item.label)" />
-          <svg class="nav-icon nav-icon--more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-            <path d="M4 5h16M4 12h16M4 19h16" />
-          </svg>
+          <span class="nav-icon nav-icon--more" aria-hidden="true" />
         </button>
         <router-link v-else :to="item.to" class="nav-link" :class="{ 'nav-link--active': selectedTab === item.id }" :aria-current="routeTab === item.id ? 'page' : undefined" @click="moreOpen = false">
           <span v-formatted-text="$t(item.label)" />
@@ -238,7 +236,7 @@ onBeforeUnmount(() => {
 .nav-link--active { font-weight: 650; }
 
 .nav-icon { order: 1; width: 17px; height: 17px; flex: none; }
-.nav-icon--more { width: 19px; height: 19px; }
+.nav-icon--more { width: 19px; height: 19px; background: currentColor; -webkit-mask: url('../../assets/icons/menu.svg') center / contain no-repeat; mask: url('../../assets/icons/menu.svg') center / contain no-repeat; }
 .nav-icon--asset { background: currentColor; -webkit-mask-position: center; mask-position: center; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 .nav-icon--search { -webkit-mask-image: url('../../assets/icons/search.svg'); mask-image: url('../../assets/icons/search.svg'); }
 .nav-icon--pinyin { -webkit-mask-image: url('../../assets/icons/settings/pinyin.svg'); mask-image: url('../../assets/icons/settings/pinyin.svg'); }

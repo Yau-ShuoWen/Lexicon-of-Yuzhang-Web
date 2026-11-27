@@ -8,7 +8,7 @@ import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import { showError } from "../../services/ToastService.js";
 import { useI18n } from 'vue-i18n'
 import { useHead } from '@vueuse/head'
-import ideaIcon from "../../assets/icons/special/idea.svg"
+import ideaIcon from "../../assets/icons/blockquoteTag/观点.svg"
 import { request } from '../../services/request.js'
 import NoResult from './NoResult.vue'
 

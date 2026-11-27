@@ -1,4 +1,5 @@
 <script setup>
+import writingIcon from '../../../assets/书写.svg'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { request } from '../../../services/request.js'
@@ -688,7 +689,7 @@ onBeforeUnmount(() => {
           <div v-if="expandedVersionIds.has(item.id)" class="version-details">
           <dl class="version-meta"><div><dt>上传时间</dt><dd>{{ formatDate(item.uploadedAt) }}</dd></div><div><dt>源文件</dt><dd>{{ item.originalName }}</dd></div><div><dt>行数</dt><dd>{{ item.rowCount }} 行</dd></div></dl>
           <div class="controls version-actions">
-            <button class="version-edit-button" type="button" :disabled="busyId === item.id" :aria-label="`编辑${titleOf(item)}名称`" title="编辑名称" @click="startRename(item)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4.5-1 10-10a2.8 2.8 0 0 0-4-4l-10 10L4 20Z" /></svg></button>
+            <button class="version-edit-button" type="button" :disabled="busyId === item.id" :aria-label="`编辑${titleOf(item)}名称`" title="编辑名称" @click="startRename(item)"><img :src="writingIcon" alt="" aria-hidden="true" /></button>
             <button :disabled="busyId === item.id" @click="toggleLock(item)">{{ item.locked ? '解锁' : '锁定' }}</button>
             <button class="danger" :disabled="item.locked || busyId === item.id" @click="remove(item)">删除</button>
           </div>
@@ -933,7 +934,7 @@ onBeforeUnmount(() => {
 .version-meta dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .version-actions { margin: 0; }
 .version-actions .version-edit-button { display: grid; place-items: center; width: 38px; height: 36px; padding: 7px; }
-.version-edit-button svg { display: block; width: 18px; height: 18px; }
+.version-edit-button img { display: block; width: 18px; height: 18px; }
 .rename-controls { margin: 0; }
 .search-controls input { min-width: 240px; }
 .hint { color: var(--el-text-color-secondary, #666); }

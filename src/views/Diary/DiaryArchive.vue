@@ -1,4 +1,5 @@
 <script setup>
+import downIcon from '../../assets/icons/to-down.svg'
 import './diarySkeleton.css'
 /**
  * DiaryArchive.vue —— 日记归档侧边栏组件
@@ -134,18 +135,7 @@ function getYearMonths(yearItem) {
 
           <span class="diary-archive__year-meta">
             <span class="diary-archive__year-total">{{ yearItem.total }}{{ text.countSuffix }}</span>
-            <svg
-                class="diary-archive__chevron"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-            >
-              <polyline points="4 6 8 10 12 6" />
-            </svg>
+            <img class="diary-archive__chevron" :src="downIcon" alt="" aria-hidden="true" />
           </span>
         </button>
 

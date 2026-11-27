@@ -1,4 +1,7 @@
 <script setup>
+import downIcon from '../../assets/icons/to-down.svg'
+import rightIcon from '../../assets/icons/to-right.svg'
+import leftIcon from '../../assets/icons/to-left.svg'
 import { ref, computed, nextTick, onActivated, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import { showError } from "../../services/ToastService.js";
@@ -164,9 +167,7 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
     <div class="nav-button-wrapper">
       <router-link class="search-back-button" :to="getPath('home')">
         <span class="search-back-button__icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24">
-            <path d="m14 18-6-6 6-6"/>
-          </svg>
+          <img :src="leftIcon" alt="" />
         </span>
         <span v-formatted-text="$t('search_result.back_to_home')"/>
       </router-link>
@@ -191,9 +192,7 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
             <div class="skeleton-line skeleton-title-line shimmer"/>
             <div class="skeleton-line skeleton-explain-line shimmer"/>
           </div>
-          <svg class="result-arrow skeleton-result-arrow" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m9 18 6-6-6-6"/>
-          </svg>
+          <img class="result-arrow skeleton-result-arrow" :src="rightIcon" alt="" aria-hidden="true" />
         </div>
       </div>
     </div>
@@ -212,7 +211,7 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
                 <p class="result-explain" v-formatted-text="result.explain"/>
               </div>
               <img v-if="result.special === true" :src="ideaIcon" class="result-icon" alt=""/>
-              <svg class="result-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              <img class="result-arrow" :src="rightIcon" alt="" aria-hidden="true" />
             </div>
           </router-link>
         </div>
@@ -235,9 +234,7 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
 
               <img v-if="result.special === true" :src="ideaIcon" class="result-icon" alt=""/>
 
-              <svg class="result-arrow" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m9 18 6-6-6-6"/>
-              </svg>
+              <img class="result-arrow" :src="rightIcon" alt="" aria-hidden="true" />
 
             </div>
           </router-link>
@@ -270,9 +267,7 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
                    :src="ideaIcon" class="result-icon" alt=""
               />
 
-              <svg class="result-arrow" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m9 18 6-6-6-6"/>
-              </svg>
+              <img class="result-arrow" :src="rightIcon" alt="" aria-hidden="true" />
 
             </div>
           </router-link>
@@ -285,9 +280,7 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
             @click="loadMoreExtraResults"
         >
           <span class="search-action-button__icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              <path d="m6 9 6 6 6-6"/>
-            </svg>
+            <img :src="downIcon" alt="" />
           </span>
           <span v-formatted-text="$t('search_result.more_result')"/>
         </button>
@@ -347,7 +340,7 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
   color: var(--color-primary-dark);
 }
 
-.search-back-button__icon svg {
+.search-back-button__icon img {
   width: 19px;
   height: 19px;
 }
@@ -392,7 +385,7 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
   color: var(--color-primary-dark);
 }
 
-.search-action-button__icon svg {
+.search-action-button__icon svg, .search-action-button__icon img {
   width: 18px;
   height: 18px;
 }
@@ -555,14 +548,6 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
   color: var(--result-accent);
   opacity: .5;
   transition: color .2s ease, opacity .2s ease, transform .2s ease;
-}
-
-.result-arrow path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .search-result-item:hover .result-arrow,

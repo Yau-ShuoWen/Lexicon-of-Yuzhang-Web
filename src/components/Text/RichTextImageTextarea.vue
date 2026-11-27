@@ -20,7 +20,10 @@ import moveIcon from '../../assets/icons/move.svg'
 import leftIcon from '../../assets/icons/to-left.svg'
 import rightIcon from '../../assets/icons/to-right.svg'
 import ungroupIcon from '../../assets/icons/ungroup.svg'
-import plusIcon from '../../assets/icons/plus-white.svg'
+import copyIcon from '../../assets/icons/copy.svg'
+import cutIcon from '../../assets/icons/cut.svg'
+import trashIcon from '../../assets/icons/trash.svg'
+import { attachTableScrollShadow } from '../../utils/richText/tableScrollShadow.js'
 import { clearDiaryTableShadows, renderDiaryBody } from '../../views/Diary/diaryBodyStyle.js'
 import { BLOCKQUOTE_TAG_MAP, UNDEFINED_BLOCKQUOTE_STYLE, blockquoteStyleForTag, blockquoteStyleVariables } from '../../utils/blockquote.js'
 import quoteTagIcon from '../../assets/icons/calendar/bookmark.svg'
@@ -618,7 +621,6 @@ function showFormatBubble() {
 function onEditorPointerDown(event) {
   if (event.pointerType === 'mouse' && event.button !== 0) { formatBubble.value = null; return }
   if (!event.target.closest?.('.rich-image-editor__body')) return
-  if (event.target.closest?.('.rich-image-editor__table-add')) return
   const frame = event.target.closest?.('.rich-image-editor__table-frame')
   const cell = event.target.closest?.('[data-editor-cell]')
   if (frame && !cell && editor.value) {
@@ -1121,6 +1123,13 @@ async function operateTable(action) {
   if (action !== 'copy') removeTableAt(instance.view, menu.position)
   closeInsertMenu()
 }
+function addTableFromMenu(kind) {
+  const position = insertMenu.value?.position
+  if (position == null) return
+  if (kind === 'row') appendTableRow(position)
+  else appendTableColumn(position)
+  closeInsertMenu()
+}
 function openTableDraft() {
   const menu = insertMenu.value
   if (!menu) return
@@ -1188,14 +1197,13 @@ function setQuoteStyle(tag) {
 function adjustTableDraft(field, delta) {
   const draft = insertMenu.value
   if (draft?.kind !== 'table-create') return
-  const max = field === 'rows' ? 30 : 12
-  draft[field] = Math.max(1, Math.min(max, (Number(draft[field]) || 1) + delta))
+  draft[field] = Math.max(1, (Number(draft[field]) || 1) + delta)
 }
 function createTable() {
   const draft = insertMenu.value
   if (draft?.kind !== 'table-create' || !editor.value) return
-  const rowCount = Math.max(1, Math.min(30, Number(draft.rows) || 1))
-  const columnCount = Math.max(1, Math.min(12, Number(draft.columns) || 1))
+  const rowCount = Math.max(1, Math.trunc(Number(draft.rows) || 1))
+  const columnCount = Math.max(1, Math.trunc(Number(draft.columns) || 1))
   const columns = Array.from({ length: columnCount }, () => ({ align: 'left', width: 'nowrap' }))
   const content = Array.from({ length: rowCount }, () => ({ type: 'editorTableRow',
     content: Array.from({ length: columnCount }, () => ({ type: 'editorTableCell',
@@ -1529,7 +1537,7 @@ function tableIsCompact(node) {
 function appendTableRow(position) {
   const instance = editor.value
   const table = instance?.state.doc.nodeAt(position)
-  if (table?.type.name !== 'editorTable' || table.childCount >= 30) return
+  if (table?.type.name !== 'editorTable') return
   const { editorTableRow, editorTableCell } = instance.state.schema.nodes
   const cells = Array.from({ length: table.attrs.columns.length }, () =>
     editorTableCell.create(null, instance.state.schema.nodes.paragraph.create()))
@@ -1538,7 +1546,7 @@ function appendTableRow(position) {
 function appendTableColumn(position) {
   const instance = editor.value
   const table = instance?.state.doc.nodeAt(position)
-  if (table?.type.name !== 'editorTable' || table.attrs.columns.length >= 12) return
+  if (table?.type.name !== 'editorTable') return
   const tr = instance.state.tr
   const rowEnds = []
   table.forEach((row, offset) => rowEnds.push(position + 1 + offset + row.nodeSize - 1))
@@ -1554,46 +1562,20 @@ const EditorTable = Node.create({
   addAttributes() { return { columns: { default: [] }, hasHeader: { default: false }, leftHeader: { default: false } } },
   parseHTML() { return [{ tag: 'div[data-editor-table]' }] },
   renderHTML({ node }) { return ['div', { 'data-editor-table': '', class: `rich-image-editor__table-frame${tableIsCompact(node) ? ' rich-image-editor__table-frame--compact' : ''}` },
-    ['div', { class: 'rich-image-editor__table-scroll' }, ['table', { 'data-has-header': String(node.attrs.hasHeader),
+    ['div', { class: 'rich-image-editor__table-scroll rt-table-wrap' }, ['table', { 'data-has-header': String(node.attrs.hasHeader),
       class: `rich-image-editor__table${tableIsCompact(node) ? ' rich-image-editor__table--compact' : ''}` }, ['tbody', 0]]]] },
   addNodeView() {
     return ({ node, getPos }) => {
       const frame = document.createElement('div')
       frame.dataset.editorTable = ''
       const scroll = document.createElement('div')
-      scroll.className = 'rich-image-editor__table-scroll'
+      scroll.className = 'rich-image-editor__table-scroll rt-table-wrap'
       const table = document.createElement('table')
       const tbody = document.createElement('tbody')
       table.append(tbody)
       scroll.append(table)
       frame.append(scroll)
-      const addButton = (kind, label, action) => {
-        const button = document.createElement('button')
-        button.type = 'button'
-        button.className = `rich-image-editor__table-add rich-image-editor__table-add--${kind}`
-        button.setAttribute('aria-label', label)
-        button.title = label
-        const icon = document.createElement('img')
-        icon.src = plusIcon
-        icon.alt = ''
-        button.append(icon)
-        button.contentEditable = 'false'
-        button.addEventListener('mousedown', event => event.preventDefault())
-        button.addEventListener('click', event => { event.preventDefault(); action(getPos()) })
-        frame.append(button)
-        return button
-      }
-      const addColumn = addButton('column', '在右侧增加一列', appendTableColumn)
-      const addRow = addButton('row', '在下方增加一行', appendTableRow)
-      const placeButtons = () => {
-        const firstRow = tbody.firstElementChild?.getBoundingClientRect()
-        const firstCell = tbody.firstElementChild?.firstElementChild?.getBoundingClientRect()
-        const bounds = frame.getBoundingClientRect()
-        if (firstRow) addColumn.style.top = `${firstRow.top + firstRow.height / 2 - bounds.top}px`
-        if (firstCell) addRow.style.left = `${firstCell.left + firstCell.width / 2 - bounds.left}px`
-      }
-      const observer = new ResizeObserver(placeButtons)
-      observer.observe(table)
+      const clearShadow = attachTableScrollShadow(frame, scroll)
       const update = current => {
         if (current.type.name !== 'editorTable') return false
         const compact = tableIsCompact(current)
@@ -1603,16 +1585,12 @@ const EditorTable = Node.create({
         table.className = `rich-image-editor__table${compact ? ' rich-image-editor__table--compact' : ''}`
         table.dataset.hasHeader = String(current.attrs.hasHeader)
         table.dataset.leftHeader = String(current.attrs.leftHeader)
-        addColumn.disabled = current.attrs.columns.length >= 12
-        addRow.disabled = current.childCount >= 30
-        requestAnimationFrame(() => { if (frame.isConnected) placeButtons() })
         return true
       }
       update(node)
       return { dom: frame, contentDOM: tbody, update,
-        stopEvent: event => !!event.target.closest?.('.rich-image-editor__table-add'),
         ignoreMutation: mutation => mutation.type !== 'selection' && !tbody.contains(mutation.target),
-        destroy: () => observer.disconnect() }
+        destroy: clearShadow }
     }
   }
 })
@@ -2229,18 +2207,21 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
               <label class="rich-image-editor__menu-field">宽度行为<select :value="editor?.state.doc.nodeAt(insertMenu.position)?.attrs.columns[insertMenu.columnIndex]?.width" @change="updateTableColumn('width', $event.target.value)"><option value="nowrap">按内容宽度</option><option value="normal">一般宽度</option><option value="long">长内容</option></select></label>
               <label class="rich-image-editor__menu-field">对齐<select :value="editor?.state.doc.nodeAt(insertMenu.position)?.attrs.columns[insertMenu.columnIndex]?.align" @change="updateTableColumn('align', $event.target.value)"><option value="left">靠左</option><option value="center">居中</option><option value="right">靠右</option></select></label>
             </div>
-            <div class="rich-image-editor__table-menu-actions"><button type="button" role="menuitem" @click="operateTable('copy')">复制表格</button><button type="button" role="menuitem" @click="operateTable('cut')">剪切表格</button><button type="button" role="menuitem" @click="operateTable('delete')">删除表格</button></div>
+            <div class="rich-image-editor__table-menu-actions"><button type="button" role="menuitem" @click="addTableFromMenu('row')">新增行</button><button type="button" role="menuitem" @click="addTableFromMenu('column')">新增列</button><div class="rich-image-editor__menu-divider"></div><button type="button" role="menuitem" @click="operateTable('copy')"><img :src="copyIcon" alt="" />复制表格</button><button type="button" role="menuitem" @click="operateTable('cut')"><img :src="cutIcon" alt="" />剪切表格</button><button type="button" role="menuitem" @click="operateTable('delete')"><img :src="trashIcon" alt="" />删除表格</button></div>
           </div>
         </template>
         <template v-else-if="insertMenu.kind === 'table-actions'">
-          <button type="button" role="menuitem" @click="operateTable('copy')">复制表格</button>
-          <button type="button" role="menuitem" @click="operateTable('cut')">剪切表格</button>
-          <button type="button" role="menuitem" @click="operateTable('delete')">删除表格</button>
+          <button type="button" role="menuitem" @click="addTableFromMenu('row')">新增行</button>
+          <button type="button" role="menuitem" @click="addTableFromMenu('column')">新增列</button>
+          <div class="rich-image-editor__menu-divider"></div>
+          <button type="button" role="menuitem" @click="operateTable('copy')"><img :src="copyIcon" alt="" />复制表格</button>
+          <button type="button" role="menuitem" @click="operateTable('cut')"><img :src="cutIcon" alt="" />剪切表格</button>
+          <button type="button" role="menuitem" @click="operateTable('delete')"><img :src="trashIcon" alt="" />删除表格</button>
         </template>
         <form v-else-if="insertMenu.kind === 'table-create'" class="rich-image-editor__table-create" @submit.prevent="createTable">
           <div class="rich-image-editor__menu-heading">创建竖向表格</div>
-          <div class="rich-image-editor__menu-field rich-image-editor__table-count"><label for="rich-editor-table-rows">行数</label><div class="rich-image-editor__table-count-control"><button type="button" aria-label="减少一行" :disabled="insertMenu.rows <= 1" @click="adjustTableDraft('rows', -1)"><img :src="leftIcon" alt="" /></button><input id="rich-editor-table-rows" v-model.number="insertMenu.rows" type="number" min="1" max="30" required /><button type="button" aria-label="增加一行" :disabled="insertMenu.rows >= 30" @click="adjustTableDraft('rows', 1)"><img :src="rightIcon" alt="" /></button></div></div>
-          <div class="rich-image-editor__menu-field rich-image-editor__table-count"><label for="rich-editor-table-columns">列数</label><div class="rich-image-editor__table-count-control"><button type="button" aria-label="减少一列" :disabled="insertMenu.columns <= 1" @click="adjustTableDraft('columns', -1)"><img :src="leftIcon" alt="" /></button><input id="rich-editor-table-columns" v-model.number="insertMenu.columns" type="number" min="1" max="12" required /><button type="button" aria-label="增加一列" :disabled="insertMenu.columns >= 12" @click="adjustTableDraft('columns', 1)"><img :src="rightIcon" alt="" /></button></div></div>
+          <div class="rich-image-editor__menu-field rich-image-editor__table-count"><label for="rich-editor-table-rows">行数</label><div class="rich-image-editor__table-count-control"><button type="button" aria-label="减少一行" :disabled="insertMenu.rows <= 1" @click="adjustTableDraft('rows', -1)"><img :src="leftIcon" alt="" /></button><input id="rich-editor-table-rows" v-model.number="insertMenu.rows" type="number" min="1" required /><button type="button" aria-label="增加一行" @click="adjustTableDraft('rows', 1)"><img :src="rightIcon" alt="" /></button></div></div>
+          <div class="rich-image-editor__menu-field rich-image-editor__table-count"><label for="rich-editor-table-columns">列数</label><div class="rich-image-editor__table-count-control"><button type="button" aria-label="减少一列" :disabled="insertMenu.columns <= 1" @click="adjustTableDraft('columns', -1)"><img :src="leftIcon" alt="" /></button><input id="rich-editor-table-columns" v-model.number="insertMenu.columns" type="number" min="1" required /><button type="button" aria-label="增加一列" @click="adjustTableDraft('columns', 1)"><img :src="rightIcon" alt="" /></button></div></div>
           <label class="rich-image-editor__menu-field rich-image-editor__menu-field--checkbox"><input v-model="insertMenu.hasHeader" type="checkbox" @change="insertMenu.leftHeader = false" /> 首行作为表头</label>
           <label class="rich-image-editor__menu-field rich-image-editor__menu-field--checkbox"><input v-model="insertMenu.leftHeader" type="checkbox" @change="insertMenu.hasHeader = false" /> 首列作为表头</label>
           <div class="rich-image-editor__table-create-actions"><button type="button" @click="closeInsertMenu">取消</button><button type="submit">创建</button></div>
@@ -2289,6 +2270,8 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 .rich-image-editor__table-menu-layout { display: grid; grid-template-columns: minmax(200px, 1fr) 106px; }
 .rich-image-editor__table-menu-actions { display: grid; align-content: start; border-left: 1px solid #e2e8e3; }
 .rich-image-editor__table-menu-actions button { white-space: nowrap; }
+.rich-image-editor__table-menu-actions button, .rich-image-editor__insert-menu:has(> button img) > button { display: flex; align-items: center; gap: 8px; }
+.rich-image-editor__table-menu-actions button img, .rich-image-editor__insert-menu > button img { width: 15px; height: 15px; }
 .rich-image-editor__insert-menu button:hover, .rich-image-editor__insert-menu button:focus-visible { background: #edf3ee; }
 .rich-image-editor__insert-menu button:disabled { color: #9ca89e; cursor: default; }
 .rich-image-editor__menu-heading { display: flex; justify-content: space-between; gap: 12px; padding: 7px 12px 3px; color: #515b54; }
@@ -2332,18 +2315,13 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 .rich-image-editor :deep(.rich-image-editor__body .rt-blockquote-tag .rich-image-editor__table td) { border-color: color-mix(in srgb, var(--bq-accent) 45%, #3d4b40); background: #fff; }
 .rich-image-editor :deep(.rich-image-editor__body .rt-blockquote-tag .rich-image-editor__table[data-has-header="true"] tr:first-child td),
 .rich-image-editor :deep(.rich-image-editor__body .rt-blockquote-tag .rich-image-editor__table[data-left-header="true"] tr td:first-child) { background: var(--bq-bg); }
-.rich-image-editor :deep(.rich-image-editor__body .rt-blockquote-tag .rich-image-editor__table-add) { border-color: var(--bq-accent); background: var(--bq-accent); }
 .rich-image-editor :deep(.rich-image-editor__table-frame) { position: relative; box-sizing: border-box; width: 100%; max-width: 100%; margin: 12px 0; border: 1px solid #b9cdbb; border-radius: 8px; }
+.rich-image-editor :deep(.rich-image-editor__table-frame::before), .rich-image-editor :deep(.rich-image-editor__table-frame::after) { position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; content: ''; }
+.rich-image-editor :deep(.rich-image-editor__table-frame::before) { opacity: var(--table-shadow-left, 0); box-shadow: inset 8px 0 9px -5px rgb(0 0 0 / 12%); }
+.rich-image-editor :deep(.rich-image-editor__table-frame::after) { opacity: var(--table-shadow-right, 0); box-shadow: inset -8px 0 9px -5px rgb(0 0 0 / 12%); }
 .rich-image-editor :deep(.rich-image-editor__table-frame--compact) { width: fit-content; }
 .rich-image-editor :deep(.rich-image-editor__table-scroll) { max-width: 100%; overflow-x: auto; border-radius: 7px; }
-.rich-image-editor :deep(.rich-image-editor__table-add) { position: absolute; z-index: 2; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 1px solid #417a51; border-radius: 50%; background: #417a51; opacity: 0; pointer-events: auto; transform: translate(-50%, -50%); }
-.rich-image-editor :deep(.rich-image-editor__table-add img) { display: block; width: 14px; height: 14px; }
-.rich-image-editor :deep(.rich-image-editor__table-add--column) { top: 50%; left: 100%; }
-.rich-image-editor :deep(.rich-image-editor__table-add--row) { top: 100%; left: 50%; }
-.rich-image-editor :deep(.rich-image-editor__table-frame:hover .rich-image-editor__table-add:not(:disabled)), .rich-image-editor :deep(.rich-image-editor__table-add:hover), .rich-image-editor :deep(.rich-image-editor__table-add:focus-visible) { opacity: 1; }
-.rich-image-editor :deep(.rich-image-editor__table-add:disabled) { display: none; }
-.rich-image-editor :deep(.rich-image-editor__table-frame.ProseMirror-selectednode), .rich-image-editor :deep(.rich-image-editor__table-frame--selected) { outline: 2px solid #316ac5; outline-offset: 2px; }
-.rich-image-editor :deep(.rich-image-editor__table-frame--menu-active) { outline: 2px solid var(--bq-accent, #316ac5); outline-offset: 2px; }
+.rich-image-editor :deep(.rich-image-editor__table-frame.ProseMirror-selectednode), .rich-image-editor :deep(.rich-image-editor__table-frame--selected), .rich-image-editor :deep(.rich-image-editor__table-frame--menu-active) { border: 3px solid #417a51; }
 .rich-image-editor :deep(.rich-image-editor__table-frame--selected *::selection), .rich-image-editor :deep(.rich-image-editor__table-frame.ProseMirror-selectednode *::selection) { color: inherit; background: transparent; }
 .rich-image-editor :deep(.rich-image-editor__table) { width: 100%; border-collapse: collapse; table-layout: auto; }
 .rich-image-editor :deep(.rich-image-editor__table--compact) { width: max-content; max-width: 100%; }

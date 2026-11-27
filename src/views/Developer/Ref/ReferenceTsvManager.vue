@@ -652,7 +652,6 @@ onBeforeUnmount(() => {
     <section v-if="activeTab === 'versions'" id="hanzi-import-panel-versions" class="versions-panel" role="tabpanel" aria-labelledby="hanzi-import-tab-versions">
       <div class="versions-layout">
       <div class="version-upload">
-      <h3>上传新版本</h3>
       <input ref="fileInput" class="file-input" type="file" accept=".tsv,text/tab-separated-values"
              aria-label="选择 TSV 文件" @change="onFileChange" />
       <div class="drop-zone" :class="{'drop-zone--active': dragging}" role="button" tabindex="0"
@@ -660,7 +659,8 @@ onBeforeUnmount(() => {
            @keydown.space.prevent="fileInput?.click()" @dragover.prevent="dragging = true"
            @dragleave.prevent="dragging = false" @drop.prevent="onDrop">
         <span class="drop-icon" aria-hidden="true">＋</span>
-        <strong>{{ file ? file.name : '点击选择 TSV 文件，或拖到这里' }}</strong>
+        <strong>{{ file ? file.name : '上传新版本' }}</strong>
+        <span v-if="!file">点击选择 TSV 文件，或拖到这里</span>
         <span>UTF-8 编码、10 列，最大 20 MB</span>
       </div>
       <div class="controls upload-actions">
@@ -674,10 +674,8 @@ onBeforeUnmount(() => {
       <div class="versions-main">
       <div class="version-list">
       <div class="version-list-header">
-        <h3>已有版本</h3>
         <button type="button" :disabled="versions.length < 2" @click="toggleComparisonMode">{{ comparisonMode ? '结束比较' : '比较版本' }}</button>
       </div>
-      <p v-if="comparisonMode" class="comparison-hint">在列表中选择两个版本进行比较</p>
       <p v-if="!versions.length">还没有上传版本。</p>
       <template v-else>
         <div class="version-items">
@@ -862,17 +860,14 @@ onBeforeUnmount(() => {
 .versions-layout { display: grid; grid-template-columns: minmax(300px, 390px) minmax(0, 1fr); align-items: start; gap: 18px; }
 .versions-main { min-width: 0; }
 .version-list { min-width: 0; border: 1px solid #dce6dd; border-radius: 12px; background: #fff; }
-.version-list-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e5ebe6; }
-.version-list-header h3 { margin: 0; font-size: 1.1rem; }
+.version-list-header { display: flex; align-items: center; justify-content: flex-end; padding: 10px 16px; border-bottom: 1px solid #e5ebe6; }
 .version-list-header button, .version-view { padding: 5px 10px; border: 1px solid #9bb8a1; border-radius: 7px; background: #fff; color: #2d6840; cursor: pointer; }
 .version-list-header button:disabled, .version-view:disabled { opacity: .55; cursor: default; }
-.comparison-hint { margin: 0; padding: 8px 16px; border-bottom: 1px solid #e5ebe6; color: #56665a; font-size: .88rem; }
-.version-list > p:not(.comparison-hint) { margin: 16px 18px; }
+.version-list > p { margin: 16px 18px; }
 .version-comparison { grid-column: 1 / -1; min-width: 0; margin-top: 0; }
 .version-compare-choice { display: flex; align-items: center; cursor: pointer; }
 .version-compare-choice input { width: 18px; height: 18px; margin: 0; accent-color: #397a48; }
 .versions-panel > p { margin: 0; }
-.version-upload h3 { margin: 0 0 12px; font-size: 1.1rem; }
 .original-table-button { display: inline-flex; align-items: center; gap: 6px; }
 .original-table-button img { width: 18px; height: 18px; }
 .column-actions { display: flex; align-items: center; gap: 4px; margin-top: 6px; }

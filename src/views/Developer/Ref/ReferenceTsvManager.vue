@@ -16,6 +16,7 @@ import bindIcon from '../../../assets/icons/import-bind.svg'
 import uploadIcon from '../../../assets/icons/import-upload.svg'
 import detailArrowRight from '../../../assets/icons/to-right.svg'
 import detailArrowDown from '../../../assets/icons/to-down.svg'
+import compareIcon from '../../../assets/icons/git-branch.svg'
 import { attachTableScrollShadow } from '../../../utils/richText/tableScrollShadow.js'
 
 const base = '/api/admin/reference-tsv/versions'
@@ -61,7 +62,6 @@ const pageTabs = [
   {value: 'versions', label: '版本列表'},
 ]
 const comparedVersionIds = ref([])
-const comparisonMode = ref(false)
 const comparedVersions = computed(() => comparedVersionIds.value
   .map(id => versions.value.find(item => item.id === id)).filter(Boolean)
   .sort((a, b) => new Date(a.uploadedAt) - new Date(b.uploadedAt)))
@@ -69,10 +69,6 @@ function toggleComparedVersion(id) {
   comparedVersionIds.value = comparedVersionIds.value.includes(id)
     ? comparedVersionIds.value.filter(value => value !== id)
     : [...comparedVersionIds.value.slice(-1), id]
-}
-function toggleComparisonMode() {
-  comparisonMode.value = !comparisonMode.value
-  if (!comparisonMode.value) comparedVersionIds.value = []
 }
 const searchText = ref('')
 const query = ref('')
@@ -673,28 +669,25 @@ onBeforeUnmount(() => {
       </div>
       <div class="versions-main">
       <div class="version-list">
-      <div class="version-list-header">
-        <button type="button" :disabled="versions.length < 2" @click="toggleComparisonMode">{{ comparisonMode ? '结束比较' : '比较版本' }}</button>
-      </div>
       <p v-if="!versions.length">还没有上传版本。</p>
       <template v-else>
         <div class="version-items">
-        <div v-for="item in versions" :key="item.id" class="version-item" :class="{'version-item--selected': item.id === selectedId}">
-          <label v-if="comparisonMode" class="version-compare-choice"><input type="checkbox" :checked="comparedVersionIds.includes(item.id)" :aria-label="`选择${titleOf(item)}进行比较`" @change="toggleComparedVersion(item.id)" /></label>
+        <div v-for="item in versions" :key="item.id" class="version-item" :class="{'version-item--compared': comparedVersionIds.includes(item.id)}">
           <div class="version-info">
             <div v-if="editingId === item.id" class="controls rename-controls">
               <input v-model="editingName" maxlength="80" aria-label="版本名称" @keyup.enter="rename(item)" />
               <button class="primary" :disabled="busyId === item.id" @click="rename(item)">保存</button>
               <button @click="editingId = ''">取消</button>
             </div>
-            <strong v-else>{{ titleOf(item) }} <span v-if="item.locked" class="lock-tag">已锁定</span></strong>
+            <strong v-else>{{ titleOf(item) }}</strong>
           </div>
           <button type="button" class="version-view" :disabled="item.id === selectedId" @click="selectedId = item.id; changeVersion()">{{ item.id === selectedId ? '当前版本' : '查看' }}</button>
+          <button type="button" class="version-compare-button" :class="{'version-compare-button--selected': comparedVersionIds.includes(item.id)}" :disabled="versions.length < 2" :aria-pressed="comparedVersionIds.includes(item.id)" :aria-label="`${comparedVersionIds.includes(item.id) ? '取消比较' : '选择比较'}${titleOf(item)}`" title="比较版本" @click="toggleComparedVersion(item.id)"><img :src="compareIcon" alt="" /></button>
           <button type="button" class="version-detail-toggle" :aria-expanded="expandedVersionIds.has(item.id)" :aria-label="`${expandedVersionIds.has(item.id) ? '收起' : '展开'}${titleOf(item)}详细信息`" @click="toggleVersionDetails(item.id)"><img :src="expandedVersionIds.has(item.id) ? detailArrowDown : detailArrowRight" alt="" /></button>
           <div v-if="expandedVersionIds.has(item.id)" class="version-details">
-          <p class="hint">{{ formatDate(item.uploadedAt) }} · {{ item.originalName }} · {{ item.rowCount }} 行</p>
+          <dl class="version-meta"><div><dt>上传时间</dt><dd>{{ formatDate(item.uploadedAt) }}</dd></div><div><dt>源文件</dt><dd>{{ item.originalName }}</dd></div><div><dt>行数</dt><dd>{{ item.rowCount }} 行</dd></div></dl>
           <div class="controls version-actions">
-            <button :disabled="busyId === item.id" @click="startRename(item)">改名</button>
+            <button class="version-edit-button" type="button" :disabled="busyId === item.id" :aria-label="`编辑${titleOf(item)}名称`" title="编辑名称" @click="startRename(item)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4.5-1 10-10a2.8 2.8 0 0 0-4-4l-10 10L4 20Z" /></svg></button>
             <button :disabled="busyId === item.id" @click="toggleLock(item)">{{ item.locked ? '解锁' : '锁定' }}</button>
             <button class="danger" :disabled="item.locked || busyId === item.id" @click="remove(item)">删除</button>
           </div>
@@ -704,7 +697,7 @@ onBeforeUnmount(() => {
       </template>
       </div>
       </div>
-      <div v-if="comparisonMode && comparedVersions.length === 2" class="version-comparison panel">
+      <div v-if="comparedVersions.length === 2" class="version-comparison panel">
         <p class="hint">旧版：{{ titleOf(comparedVersions[0]) }} → 新版：{{ titleOf(comparedVersions[1]) }}</p>
         <ReferenceTsvCompare :from-id="comparedVersions[0].id" :to-id="comparedVersions[1].id" />
       </div>
@@ -860,13 +853,10 @@ onBeforeUnmount(() => {
 .versions-layout { display: grid; grid-template-columns: minmax(300px, 390px) minmax(0, 1fr); align-items: start; gap: 18px; }
 .versions-main { min-width: 0; }
 .version-list { min-width: 0; border: 1px solid #dce6dd; border-radius: 12px; background: #fff; }
-.version-list-header { display: flex; align-items: center; justify-content: flex-end; padding: 10px 16px; border-bottom: 1px solid #e5ebe6; }
-.version-list-header button, .version-view { padding: 5px 10px; border: 1px solid #9bb8a1; border-radius: 7px; background: #fff; color: #2d6840; cursor: pointer; }
-.version-list-header button:disabled, .version-view:disabled { opacity: .55; cursor: default; }
+.version-view { padding: 5px 10px; border: 1px solid #9bb8a1; border-radius: 7px; background: #fff; color: #2d6840; cursor: pointer; }
+.version-view:disabled { opacity: .55; cursor: default; }
 .version-list > p { margin: 16px 18px; }
 .version-comparison { grid-column: 1 / -1; min-width: 0; margin-top: 0; }
-.version-compare-choice { display: flex; align-items: center; cursor: pointer; }
-.version-compare-choice input { width: 18px; height: 18px; margin: 0; accent-color: #397a48; }
 .versions-panel > p { margin: 0; }
 .original-table-button { display: inline-flex; align-items: center; gap: 6px; }
 .original-table-button img { width: 18px; height: 18px; }
@@ -916,16 +906,24 @@ onBeforeUnmount(() => {
 .upload-icon-button img { display: block; width: 24px; height: 24px; filter: brightness(0) invert(1); }
 .version-item { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 8px 16px; border-bottom: 1px solid #e5ebe6; }
 .version-item:last-child { border-bottom: 0; }
-.version-item--selected { background: #f5faf6; }
+.version-item--compared { background: #e7f1e9; box-shadow: inset 3px 0 #397a48; }
 .version-info { min-width: 0; flex: 1; }
 .version-info strong, .version-info .hint { display: block; overflow-wrap: anywhere; }
 .version-info .hint { margin: 5px 0 0; }
+.version-compare-button { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; cursor: pointer; }
+.version-compare-button:hover, .version-compare-button--selected { border-color: #9bb8a1; background: #f5faf6; }
+.version-compare-button:disabled { opacity: .4; cursor: default; }
+.version-compare-button img { display: block; width: 18px; height: 18px; }
 .version-detail-toggle { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .version-detail-toggle img { display: block; width: 11px; height: 11px; }
 .version-details { flex-basis: 100%; color: #56665a; }
-.version-details .hint { margin: 10px 0; overflow-wrap: anywhere; }
+.version-meta { display: grid; gap: 6px; margin: 8px 0 12px; }
+.version-meta > div { display: flex; gap: 12px; }
+.version-meta dt { flex: none; width: 4em; color: #66736b; }
+.version-meta dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .version-actions { margin: 0; }
-.lock-tag { padding: 2px 7px; border-radius: 10px; background: #e5eee7; color: #397a48; font-size: .75rem; }
+.version-actions .version-edit-button { display: grid; place-items: center; width: 38px; height: 36px; padding: 7px; }
+.version-edit-button svg { display: block; width: 18px; height: 18px; }
 .rename-controls { margin: 0; }
 .search-controls input { min-width: 240px; }
 .hint { color: var(--el-text-color-secondary, #666); }

@@ -7,7 +7,7 @@ import { confirm } from '../../../services/confirmService.js'
 import ReferenceTsvCompare from './ReferenceTsvCompare.vue'
 import HorizontalTabs from '../../../components/Layout/HorizontalTabs.vue'
 import HanziCreator from '../Hanzi/HanziCreator.vue'
-import tableIcon from '../../../assets/icons/import-table.svg'
+import eyeIcon from '../../../assets/icons/eye-open.svg'
 import filterIcon from '../../../assets/icons/import-filter.svg'
 import sortIcon from '../../../assets/icons/import-sort.svg'
 import arrowUpIcon from '../../../assets/icons/import-arrow-up.svg'
@@ -54,12 +54,12 @@ const bindOriginalRows = ref(true)
 const tableFrame = ref(null)
 const tableScroll = ref(null)
 let detachTableScrollShadow = null
-const tabNames = ['data', 'create', 'versions']
-const activeTab = ref(['upload', 'compare'].includes(route.params.tab) ? 'versions' : tabNames.includes(route.params.tab) ? route.params.tab : 'data')
+const tabNames = ['data', 'create', 'source']
+const activeTab = ref(['upload', 'compare', 'versions'].includes(route.params.tab) ? 'source' : tabNames.includes(route.params.tab) ? route.params.tab : 'data')
 const pageTabs = [
   {value: 'data', label: '汉字数据'},
   {value: 'create', label: '新增汉字'},
-  {value: 'versions', label: '版本列表'},
+  {value: 'source', label: '源文件'},
 ]
 const comparedVersionIds = ref([])
 const comparedVersions = computed(() => comparedVersionIds.value
@@ -156,10 +156,23 @@ const groupedRows = computed(() => {
   return [...groups.values()]
 })
 watch(() => route.params.tab, tab => {
-  activeTab.value = ['upload', 'compare'].includes(tab) ? 'versions' : tabNames.includes(tab) ? tab : 'data'
-  if (['upload', 'compare'].includes(tab)) router.replace({name: 'ReferenceTsvManager', params: {...route.params, tab: 'versions'}})
+  activeTab.value = ['upload', 'compare', 'versions'].includes(tab) ? 'source' : tabNames.includes(tab) ? tab : 'data'
+  showOriginalTable.value = activeTab.value === 'source'
+  if (['upload', 'compare', 'versions'].includes(tab)) router.replace({name: 'ReferenceTsvManager', params: {...route.params, tab: 'source'}})
 }, {immediate: true})
 watch(activeTab, tab => {
+  showOriginalTable.value = tab === 'source'
+  column.value = 'all'
+  classFilter.value = 'all'
+  auditFilter.value = 'all'
+  searchText.value = ''
+  query.value = ''
+  columnFilters.value = {}
+  sortColumn.value = ''
+  openColumnFilter.value = ''
+  page.value = 1
+  appendedPages.value = 1
+  if (classification.value) updateTable()
   if (route.params.tab !== tab) router.push({name: 'ReferenceTsvManager', params: {...route.params, tab}})
 })
 watch([tableFrame, tableScroll, showOriginalTable], () => {
@@ -328,21 +341,6 @@ function toggleRowBinding() {
   sortColumn.value = ''
   resetPage()
 }
-function toggleTableView() {
-  showOriginalTable.value = !showOriginalTable.value
-  openColumnFilter.value = ''
-  if (showOriginalTable.value) {
-    column.value = 'all'
-    classFilter.value = 'all'
-    auditFilter.value = 'all'
-    searchText.value = ''
-    query.value = ''
-    columnFilters.value = {}
-    sortColumn.value = ''
-  }
-  resetPage()
-}
-
 function resetPage() {
   page.value = 1
   appendedPages.value = 1
@@ -518,13 +516,16 @@ function search() {
   resetPage()
 }
 
-function changeVersion() {
-  activeTab.value = 'data'
+function viewSourceVersion(id) {
+  if (selectedId.value === id) return
+  selectedId.value = id
   page.value = 1
-  clearSelection()
-  audit.value = null
-  auditVersionId.value = ''
-  table.value = { columns: [], rows: [], total: 0 }
+  appendedPages.value = 1
+  columnFilters.value = {}
+  sortColumn.value = ''
+  query.value = ''
+  searchText.value = ''
+  openColumnFilter.value = ''
   loadRows()
 }
 
@@ -558,7 +559,7 @@ async function upload() {
     if (fileInput.value) fileInput.value.value = ''
     showSuccess('版本上传成功')
     await loadVersions(version.id)
-    activeTab.value = 'data'
+    activeTab.value = 'source'
   } catch (error) {
     showError(`上传失败：${error.message}`)
   } finally {
@@ -645,7 +646,7 @@ onBeforeUnmount(() => {
       <HanziCreator />
     </section>
 
-    <section v-if="activeTab === 'versions'" id="hanzi-import-panel-versions" class="versions-panel" role="tabpanel" aria-labelledby="hanzi-import-tab-versions">
+    <section v-if="activeTab === 'source'" id="hanzi-import-panel-source" class="versions-panel" role="tabpanel" aria-labelledby="hanzi-import-tab-source">
       <div class="versions-layout">
       <div class="version-upload">
       <input ref="fileInput" class="file-input" type="file" accept=".tsv,text/tab-separated-values"
@@ -681,7 +682,7 @@ onBeforeUnmount(() => {
             </div>
             <strong v-else>{{ titleOf(item) }}</strong>
           </div>
-          <button type="button" class="version-view" :disabled="item.id === selectedId" @click="selectedId = item.id; changeVersion()">{{ item.id === selectedId ? '当前版本' : '查看' }}</button>
+          <button type="button" class="version-view" :class="{'version-view--active': item.id === selectedId}" :aria-label="`查看${titleOf(item)}源文件`" :title="`查看${titleOf(item)}源文件`" @click="viewSourceVersion(item.id)"><img :src="eyeIcon" alt="" /></button>
           <button type="button" class="version-compare-button" :class="{'version-compare-button--selected': comparedVersionIds.includes(item.id)}" :disabled="versions.length < 2" :aria-pressed="comparedVersionIds.includes(item.id)" :aria-label="`${comparedVersionIds.includes(item.id) ? '取消比较' : '选择比较'}${titleOf(item)}`" title="比较版本" @click="toggleComparedVersion(item.id)"><img :src="compareIcon" alt="" /></button>
           <button type="button" class="version-detail-toggle" :aria-expanded="expandedVersionIds.has(item.id)" :aria-label="`${expandedVersionIds.has(item.id) ? '收起' : '展开'}${titleOf(item)}详细信息`" @click="toggleVersionDetails(item.id)"><img :src="expandedVersionIds.has(item.id) ? detailArrowDown : detailArrowRight" alt="" /></button>
           <div v-if="expandedVersionIds.has(item.id)" class="version-details">
@@ -702,18 +703,38 @@ onBeforeUnmount(() => {
         <ReferenceTsvCompare :from-id="comparedVersions[0].id" :to-id="comparedVersions[1].id" />
       </div>
       </div>
+      <div v-if="selectedVersion && comparedVersions.length !== 2" class="panel source-panel">
+        <h2>{{ titleOf(selectedVersion) }}</h2>
+        <div class="controls search-controls">
+          <select v-model="column" aria-label="查询列"><option value="all">全部列</option><option v-for="name in table.columns" :key="name" :value="name">{{ name }}</option></select>
+          <input v-model="searchText" type="search" placeholder="输入要查找的文字" @keyup.enter="search" />
+          <button class="primary" :disabled="loading" @click="search">查询</button>
+        </div>
+        <div ref="tableFrame" class="table-frame" v-loading="loading"><div ref="tableScroll" class="table-scroll">
+          <table>
+            <thead><tr><th>行号</th><th v-for="name in table.columns" :key="name" class="filter-heading"><span>{{ name }}</span><span class="column-actions"><button type="button" class="column-sort" :aria-label="`按${name}排序`" @click="toggleSort(name)"><img :src="sortIconFor(name)" alt="" /></button><button v-if="name === '本词'" type="button" class="bind-button" :class="{'bind-button--active': bindOriginalRows}" :aria-label="bindOriginalRows ? '取消按字绑定行' : '按字绑定行'" :aria-pressed="bindOriginalRows" @click="toggleRowBinding"><img :src="bindIcon" alt="" /></button><button v-else type="button" class="column-filter-button" :class="{'column-filter-button--active': columnFilters[name]?.length}" :aria-label="`筛选${name}`" @click="toggleColumnFilter(name, $event)"><img :src="filterIcon" alt="" /></button></span></th></tr></thead>
+            <tbody><template v-for="group in table.rows" :key="group.rows[0]?.line"><tr v-for="row in visibleOriginalRows(group)" :key="row.line"><td>{{ row.line }}</td><td v-for="(value, index) in row.values" :key="index" v-formatted-text="displayCell(table.columns[index], value, row)"></td></tr></template></tbody>
+          </table>
+          <p v-if="!loading && !table.rows.length">没有符合条件的汉字。</p>
+        </div></div>
+        <div class="controls pagination">
+          <span>共 {{ table.total }} {{ bindOriginalRows ? '字' : '行' }} · 第 {{ page }}{{ appendedPages > 1 ? `—${page + appendedPages - 1}` : '' }} / {{ Math.max(1, Math.ceil(table.total / pageSize)) }} 页</span>
+          <label for="source-page-size">每页</label><select id="source-page-size" v-model.number="pageSize" @change="resetPage"><option :value="50">50 条</option><option :value="100">100 条</option><option :value="200">200 条</option><option :value="500">500 条</option><option :value="1000">1000 条</option></select>
+          <button :disabled="loading || page <= 1" @click="changePage(page - 1)">上一页</button><button :disabled="loading || page * pageSize >= table.total" @click="changePage(page + 1)">下一页</button><button :disabled="loading || (page - 1 + appendedPages) * pageSize >= table.total" @click="appendPage">加入下面</button>
+        </div>
+      </div>
     </section>
 
     <section v-if="activeTab === 'data'" id="hanzi-import-panel-data" class="panel" role="tabpanel" aria-labelledby="hanzi-import-tab-data">
       <template v-if="selectedVersion">
         <h2>{{ titleOf(selectedVersion) }}</h2>
-        <p v-if="!showOriginalTable && classification && classifiedVersionId === selectedId" class="hint">共 {{ groupedRows.length }} 个汉字</p>
+        <p v-if="classification && classifiedVersionId === selectedId" class="hint">共 {{ groupedRows.length }} 个汉字</p>
         <div class="controls search-controls">
-          <select v-if="!showOriginalTable" v-model="column" aria-label="查询列">
+          <select v-model="column" aria-label="查询列">
             <option value="all">全部列</option>
             <option v-for="name in table.columns" :key="name" :value="name">{{ name }}</option>
           </select>
-          <select v-if="!showOriginalTable" v-model="classFilter" aria-label="汉字分类" @change="resetPage">
+          <select v-model="classFilter" aria-label="汉字分类" @change="resetPage">
             <option value="all">全部汉字</option>
             <option value="general">一般汉字</option>
             <option value="special">非一般汉字</option>
@@ -726,7 +747,7 @@ onBeforeUnmount(() => {
             <option value="mandarin-unmatched">普通话读音未对应</option>
             <option value="not-character">不是单字</option>
           </select>
-          <select v-if="!showOriginalTable" v-model="auditFilter" aria-label="数据库数据" :disabled="auditing"
+          <select v-model="auditFilter" aria-label="数据库数据" :disabled="auditing"
                   @change="resetPage">
             <option value="all">全部数据库状态</option>
             <option value="available">数据库有数据</option>
@@ -739,32 +760,20 @@ onBeforeUnmount(() => {
           <input v-model="searchText" type="search" placeholder="输入要查找的文字" @keyup.enter="search" />
           <button class="primary" :disabled="loading" @click="search">查询</button>
         </div>
-        <div class="controls table-view-controls"><button class="original-table-button" @click="toggleTableView"><img :src="tableIcon" alt="" />{{ showOriginalTable ? '返回按字查看' : '查看原表格' }}</button></div>
-        <p v-if="!showOriginalTable && auditing" class="hint">正在核对数据库字表…</p>
-        <p v-else-if="!showOriginalTable && audit && auditVersionId === selectedId" class="hint">
+        <p v-if="auditing" class="hint">正在核对数据库字表…</p>
+        <p v-else-if="audit && auditVersionId === selectedId" class="hint">
           已匹配数据库字表 {{ audit.matchedBackendRows }} 条；数据库缺 {{ new Set(audit.missingData.map(item => item.character)).size }} 字、数据库缺读音 {{ audit.readingMismatches.length }} 条、数据库多读音 {{ audit.backendSurplus?.length || 0 }} 条、简繁问题 {{ audit.formMismatches.length }} 条。
         </p>
-        <div v-if="!showOriginalTable" class="controls selection-controls">
+        <div class="controls selection-controls">
           <button :disabled="auditing || importing || !eligibleRows.length" @click="selectCurrentPage">全选本页可导入汉字</button>
           <button :disabled="importing || !selectedCharacters.size" @click="clearSelection">取消本页选择</button>
           <span>已选 {{ selectedCharacters.size }} 字</span>
           <button class="primary" :disabled="auditing || importing || !selectedCharacters.size" @click="importSelected">{{ importing ? '导入中…' : '导入所选汉字' }}</button>
         </div>
-        <p v-if="!showOriginalTable" class="hint selection-hint">按住选择框拖过多行，可以连续选中或取消选中。</p>
+        <p class="hint selection-hint">按住选择框拖过多行，可以连续选中或取消选中。</p>
         <div ref="tableFrame" class="table-frame" v-loading="loading">
         <div ref="tableScroll" class="table-scroll">
-          <table v-if="showOriginalTable">
-            <thead><tr><th>行号</th><th v-for="name in table.columns" :key="name" class="filter-heading"><span>{{ name }}</span><span class="column-actions"><button type="button" class="column-sort" :aria-label="`按${name}排序`" @click="toggleSort(name)"><img :src="sortIconFor(name)" alt="" /></button><button v-if="name === '本词'" type="button" class="bind-button" :class="{'bind-button--active': bindOriginalRows}" :aria-label="bindOriginalRows ? '取消按字绑定行' : '按字绑定行'" :aria-pressed="bindOriginalRows" @click="toggleRowBinding"><img :src="bindIcon" alt="" /></button><button v-else type="button" class="column-filter-button" :class="{'column-filter-button--active': columnFilters[name]?.length}" :aria-label="`筛选${name}`" @click="toggleColumnFilter(name, $event)"><img :src="filterIcon" alt="" /></button></span></th></tr></thead>
-            <tbody>
-              <template v-for="group in table.rows" :key="group.rows[0]?.line">
-                <tr v-for="row in visibleOriginalRows(group)" :key="row.line" :data-select-character="group.character">
-                  <td>{{ row.line }}</td>
-                  <td v-for="(value, index) in row.values" :key="index" v-formatted-text="displayCell(table.columns[index], value, row)"></td>
-                </tr>
-              </template>
-            </tbody>
-          </table>
-          <table v-else>
+          <table>
             <thead><tr><th>选择</th><th>行号</th><th v-for="item in visibleColumns" :key="item.name" class="filter-heading"><span>{{ item.name }}</span><span class="column-actions"><button type="button" class="column-sort" :aria-label="`按${item.name}排序`" @click="toggleSort(item.name)"><img :src="sortIconFor(item.name)" alt="" /></button><button v-if="item.name !== '本词'" type="button" class="column-filter-button" :class="{'column-filter-button--active': columnFilters[item.name]?.length}" :aria-label="`筛选${item.name}`" @click="toggleColumnFilter(item.name, $event)"><img :src="filterIcon" alt="" /></button></span></th><th>说明</th><th>编辑数据库字表</th></tr></thead>
             <tbody>
               <tr v-for="group in table.rows" :key="group.character" :data-select-character="group.character">
@@ -809,25 +818,8 @@ onBeforeUnmount(() => {
           <p v-if="!loading && !table.rows.length">没有符合条件的汉字。</p>
         </div>
         </div>
-        <Teleport to="body">
-          <div v-if="openColumnFilter" ref="filterPopup" class="column-filter-popup" :style="{top: `${filterPosition.top}px`, left: `${filterPosition.left}px`}">
-            <strong>{{ openColumnFilter }}的筛选器</strong>
-            <input v-model="filterSearch" type="search" placeholder="查找值" :aria-label="`查找${openColumnFilter}的值`" />
-            <div class="column-filter-list">
-              <label v-for="item in filteredColumnValues" :key="item.value">
-                <input type="checkbox" :checked="columnFilters[openColumnFilter]?.includes(item.value)" @change="toggleColumnValue(openColumnFilter, item.value)" />
-                <span>{{ item.value || '（空白）' }}</span><span>{{ item.count }}</span>
-              </label>
-            </div>
-            <div class="column-filter-actions">
-              <button type="button" @click="clearColumnFilter(openColumnFilter)">清除筛选</button>
-              <button type="button" @click="selectColumnValues(openColumnFilter)">全选</button>
-              <button type="button" @click="selectColumnValues(openColumnFilter, true)">反向选择</button>
-            </div>
-          </div>
-        </Teleport>
         <div class="controls pagination">
-          <span>共 {{ table.total }} {{ showOriginalTable && !bindOriginalRows ? '行' : '字' }} · 已显示第 {{ page }}{{ appendedPages > 1 ? `—${page + appendedPages - 1}` : '' }} / {{ Math.max(1, Math.ceil(table.total / pageSize)) }} 页</span>
+          <span>共 {{ table.total }} 字 · 已显示第 {{ page }}{{ appendedPages > 1 ? `—${page + appendedPages - 1}` : '' }} / {{ Math.max(1, Math.ceil(table.total / pageSize)) }} 页</span>
           <label for="page-size">每页</label>
           <select id="page-size" v-model.number="pageSize" aria-label="每页字数" @change="resetPage">
             <option :value="50">50 条</option>
@@ -843,6 +835,23 @@ onBeforeUnmount(() => {
       </template>
       <p v-else>还没有可查看的字表版本，请先上传新版本。</p>
     </section>
+    <Teleport to="body">
+      <div v-if="openColumnFilter" ref="filterPopup" class="column-filter-popup" :style="{top: `${filterPosition.top}px`, left: `${filterPosition.left}px`}">
+        <strong>{{ openColumnFilter }}的筛选器</strong>
+        <input v-model="filterSearch" type="search" placeholder="查找值" :aria-label="`查找${openColumnFilter}的值`" />
+        <div class="column-filter-list">
+          <label v-for="item in filteredColumnValues" :key="item.value">
+            <input type="checkbox" :checked="columnFilters[openColumnFilter]?.includes(item.value)" @change="toggleColumnValue(openColumnFilter, item.value)" />
+            <span>{{ item.value || '（空白）' }}</span><span>{{ item.count }}</span>
+          </label>
+        </div>
+        <div class="column-filter-actions">
+          <button type="button" @click="clearColumnFilter(openColumnFilter)">清除筛选</button>
+          <button type="button" @click="selectColumnValues(openColumnFilter)">全选</button>
+          <button type="button" @click="selectColumnValues(openColumnFilter, true)">反向选择</button>
+        </div>
+      </div>
+    </Teleport>
   </main>
 </template>
 
@@ -853,13 +862,14 @@ onBeforeUnmount(() => {
 .versions-layout { display: grid; grid-template-columns: minmax(300px, 390px) minmax(0, 1fr); align-items: start; gap: 18px; }
 .versions-main { min-width: 0; }
 .version-list { min-width: 0; border: 1px solid #dce6dd; border-radius: 12px; background: #fff; }
-.version-view { padding: 5px 10px; border: 1px solid #9bb8a1; border-radius: 7px; background: #fff; color: #2d6840; cursor: pointer; }
+.version-view { display: grid; place-items: center; width: 32px; height: 32px; padding: 5px; border: 1px solid transparent; border-radius: 6px; background: transparent; cursor: pointer; }
+.version-view:hover, .version-view--active { border-color: #9bb8a1; background: #f5faf6; }
+.version-view img { display: block; width: 18px; height: 18px; }
 .version-view:disabled { opacity: .55; cursor: default; }
 .version-list > p { margin: 16px 18px; }
 .version-comparison { grid-column: 1 / -1; min-width: 0; margin-top: 0; }
+.source-panel { margin-top: 18px; }
 .versions-panel > p { margin: 0; }
-.original-table-button { display: inline-flex; align-items: center; gap: 6px; }
-.original-table-button img { width: 18px; height: 18px; }
 .column-actions { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
 .column-sort, .column-filter-button { display: grid; place-items: center; width: 24px; height: 24px; padding: 3px; border: 1px solid transparent; border-radius: 4px; background: transparent; cursor: pointer; }
 .column-sort img, .column-filter-button img { display: block; width: 16px; height: 16px; }

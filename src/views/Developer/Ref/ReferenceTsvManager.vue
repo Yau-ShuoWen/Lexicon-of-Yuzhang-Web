@@ -13,6 +13,7 @@ import sortIcon from '../../../assets/icons/import-sort.svg'
 import arrowUpIcon from '../../../assets/icons/import-arrow-up.svg'
 import arrowDownIcon from '../../../assets/icons/import-arrow-down.svg'
 import bindIcon from '../../../assets/icons/import-bind.svg'
+import uploadIcon from '../../../assets/icons/import-upload.svg'
 import { attachTableScrollShadow } from '../../../utils/richText/tableScrollShadow.js'
 
 const base = '/api/admin/reference-tsv/versions'
@@ -43,14 +44,22 @@ const bindOriginalRows = ref(true)
 const tableFrame = ref(null)
 const tableScroll = ref(null)
 let detachTableScrollShadow = null
-const tabNames = ['data', 'create', 'versions', 'compare']
-const activeTab = ref(route.params.tab === 'upload' ? 'versions' : tabNames.includes(route.params.tab) ? route.params.tab : 'data')
+const tabNames = ['data', 'create', 'versions']
+const activeTab = ref(['upload', 'compare'].includes(route.params.tab) ? 'versions' : tabNames.includes(route.params.tab) ? route.params.tab : 'data')
 const pageTabs = [
   {value: 'data', label: '汉字数据'},
   {value: 'create', label: '新增汉字'},
   {value: 'versions', label: '版本列表'},
-  {value: 'compare', label: '版本差异'},
 ]
+const comparedVersionIds = ref([])
+const comparedVersions = computed(() => comparedVersionIds.value
+  .map(id => versions.value.find(item => item.id === id)).filter(Boolean)
+  .sort((a, b) => new Date(a.uploadedAt) - new Date(b.uploadedAt)))
+function toggleComparedVersion(id) {
+  comparedVersionIds.value = comparedVersionIds.value.includes(id)
+    ? comparedVersionIds.value.filter(value => value !== id)
+    : [...comparedVersionIds.value.slice(-1), id]
+}
 const searchText = ref('')
 const query = ref('')
 const page = ref(1)
@@ -137,8 +146,8 @@ const groupedRows = computed(() => {
   return [...groups.values()]
 })
 watch(() => route.params.tab, tab => {
-  activeTab.value = tab === 'upload' ? 'versions' : tabNames.includes(tab) ? tab : 'data'
-  if (tab === 'upload') router.replace({name: 'ReferenceTsvManager', params: {...route.params, tab: 'versions'}})
+  activeTab.value = ['upload', 'compare'].includes(tab) ? 'versions' : tabNames.includes(tab) ? tab : 'data'
+  if (['upload', 'compare'].includes(tab)) router.replace({name: 'ReferenceTsvManager', params: {...route.params, tab: 'versions'}})
 }, {immediate: true})
 watch(activeTab, tab => {
   if (route.params.tab !== tab) router.push({name: 'ReferenceTsvManager', params: {...route.params, tab}})
@@ -451,6 +460,7 @@ function onDrop(event) {
 async function loadVersions(preferredId = '') {
   try {
     versions.value = await request(base) || []
+    comparedVersionIds.value = comparedVersionIds.value.filter(id => versions.value.some(item => item.id === id))
     const previousId = selectedId.value
     selectedId.value = [preferredId, selectedId.value, versions.value[0]?.id]
       .find(id => versions.value.some(item => item.id === id)) || ''
@@ -625,8 +635,8 @@ onBeforeUnmount(() => {
       <HanziCreator />
     </section>
 
-    <section v-if="activeTab === 'versions'" id="hanzi-import-panel-versions" class="panel" role="tabpanel" aria-labelledby="hanzi-import-tab-versions">
-      <h2>版本列表</h2>
+    <section v-if="activeTab === 'versions'" id="hanzi-import-panel-versions" class="versions-panel" role="tabpanel" aria-labelledby="hanzi-import-tab-versions">
+      <div class="versions-layout">
       <div class="version-upload">
       <h3>上传新版本</h3>
       <input ref="fileInput" class="file-input" type="file" accept=".tsv,text/tab-separated-values"
@@ -640,16 +650,18 @@ onBeforeUnmount(() => {
         <span>UTF-8 编码、10 列，最大 20 MB</span>
       </div>
       <div class="controls upload-actions">
-        <label for="upload-name">版本名称</label>
-        <input id="upload-name" v-model="uploadName" maxlength="80" placeholder="例如：2026 年秋季修订" />
-        <button class="primary" :disabled="!file || !uploadName.trim() || uploading" @click="upload">
-          {{ uploading ? '上传中…' : '上传版本' }}
+        <input id="upload-name" v-model="uploadName" maxlength="80" aria-label="版本名称" placeholder="版本名称" />
+        <button class="primary upload-icon-button" type="button" :disabled="!file || !uploadName.trim() || uploading"
+                :aria-label="uploading ? '上传中' : '上传版本'" :title="uploading ? '上传中' : '上传版本'" @click="upload">
+          <img :src="uploadIcon" alt="" />
         </button>
       </div>
       </div>
+      <div class="version-list">
       <p v-if="!versions.length">还没有上传版本。</p>
       <template v-else>
         <div v-for="item in versions" :key="item.id" class="version-item" :class="{'version-item--selected': item.id === selectedId}">
+          <label class="version-compare-choice"><input type="checkbox" :checked="comparedVersionIds.includes(item.id)" :aria-label="`选择${titleOf(item)}比较版本差异`" @change="toggleComparedVersion(item.id)" /><span>比较</span></label>
           <div class="version-info">
             <div v-if="editingId === item.id" class="controls rename-controls">
               <input v-model="editingName" maxlength="80" aria-label="版本名称" @keyup.enter="rename(item)" />
@@ -667,12 +679,16 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </template>
-    </section>
-
-    <section v-if="activeTab === 'compare'" id="hanzi-import-panel-compare" class="panel" role="tabpanel" aria-labelledby="hanzi-import-tab-compare">
+      </div>
+      </div>
+      <div class="version-comparison panel">
       <h2>版本差异</h2>
-      <ReferenceTsvCompare v-if="versions.length >= 2" :versions="versions" />
-      <p v-else>至少上传两个版本后才能比较差异。</p>
+      <p v-if="comparedVersions.length < 2">在右侧列表中选择两个版本进行比较。</p>
+      <template v-else>
+        <p class="hint">旧版：{{ titleOf(comparedVersions[0]) }} → 新版：{{ titleOf(comparedVersions[1]) }}</p>
+        <ReferenceTsvCompare :from-id="comparedVersions[0].id" :to-id="comparedVersions[1].id" />
+      </template>
+      </div>
     </section>
 
     <section v-if="activeTab === 'data'" id="hanzi-import-panel-data" class="panel" role="tabpanel" aria-labelledby="hanzi-import-tab-data">
@@ -819,7 +835,14 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .tsv-manager { max-width: 1400px; margin: 0 auto; padding: 0 20px 60px; }
-.version-upload { margin: 18px 0 26px; }
+.version-upload { box-sizing: border-box; width: 100%; padding: 18px; border: 1px solid #dce6dd; border-radius: 12px; background: #fff; }
+.versions-panel { margin-top: 20px; }
+.versions-layout { display: grid; grid-template-columns: minmax(300px, 390px) minmax(0, 1fr); align-items: start; gap: 18px; }
+.version-list { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.version-comparison { margin-top: 18px; }
+.version-compare-choice { display: flex; flex: none; align-items: center; gap: 5px; cursor: pointer; }
+.version-compare-choice input { width: 18px; height: 18px; accent-color: #397a48; }
+.versions-panel > p { margin: 0; }
 .version-upload h3 { margin: 0 0 12px; font-size: 1.1rem; }
 .original-table-button { display: inline-flex; align-items: center; gap: 6px; }
 .original-table-button img { width: 18px; height: 18px; }
@@ -857,15 +880,18 @@ onBeforeUnmount(() => {
 .selection-toggle:disabled { opacity: .4; cursor: default; }
 .selection-toggle:focus-visible { outline: 3px solid #82b98d; outline-offset: 2px; }
 .file-input { display: none; }
-.drop-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; min-height: 160px; padding: 20px; border: 2px dashed #a9c6b0; border-radius: 12px; background: #f8fbf8; text-align: center; cursor: pointer; }
-.drop-zone:hover, .drop-zone--active { border-color: #397a48; background: #eaf5ec; }
+.drop-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; min-height: 160px; padding: 20px; border: 2px dashed #a9c6b0; border-radius: 12px; background: #fff; text-align: center; cursor: pointer; }
+.drop-zone:hover, .drop-zone--active { border-color: #397a48; background: #f5faf6; }
 .drop-zone:focus-visible { outline: 3px solid #82b98d; outline-offset: 3px; }
 .drop-zone strong { color: #284c32; overflow-wrap: anywhere; }
 .drop-zone span:last-child { color: #66736b; font-size: .88rem; }
 .drop-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #dceee0; color: #397a48; font-size: 2rem; line-height: 1; }
-.upload-actions input { min-width: 260px; flex: 1; }
-.version-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 10px; border-bottom: 1px solid #edf1ed; }
-.version-item--selected { background: #f7fbf7; }
+.upload-actions { flex-wrap: nowrap; }
+.upload-actions input { min-width: 0; flex: 1; }
+.controls .upload-icon-button { display: grid; place-items: center; flex: none; box-sizing: border-box; width: 44px; height: 38px; min-height: 38px; padding: 7px; }
+.upload-icon-button img { display: block; width: 24px; height: 24px; filter: brightness(0) invert(1); }
+.version-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; box-sizing: border-box; width: 100%; padding: 16px 18px; border: 1px solid #dce6dd; border-radius: 12px; background: #fff; }
+.version-item--selected { border-color: #9bb8a1; }
 .version-info { min-width: 0; }
 .version-info strong, .version-info .hint { display: block; overflow-wrap: anywhere; }
 .version-info .hint { margin: 5px 0 0; }
@@ -899,6 +925,7 @@ table { border-collapse: collapse; width: 100%; }
 th, td { border: 1px solid #ddd; padding: 7px 10px; text-align: left; vertical-align: top; }
 th { background: var(--el-fill-color-light, #f5f5f5); position: sticky; top: 0; }
 @media (max-width: 700px) {
+  .versions-layout { grid-template-columns: minmax(0, 1fr); }
   .version-item { align-items: flex-start; flex-direction: column; }
 }
 </style>

@@ -3,10 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { request } from '../../../services/request.js'
 import { showError } from '../../../services/ToastService.js'
 
-const props = defineProps({versions: {type: Array, required: true}})
+const props = defineProps({fromId: {type: String, required: true}, toId: {type: String, required: true}})
 const base = '/api/admin/reference-tsv/compare'
-const fromId = ref('')
-const toId = ref('')
 const result = ref(null)
 const loading = ref(false)
 const type = ref('changes')
@@ -28,29 +26,20 @@ const categories = [
 const labels = Object.fromEntries(categories.map(item => [item.value, item.label]))
 const shortLabels = {modified: '修改', possible: '待定', conflict: '冲突', added: '新增', removed: '移除', unchanged: '相同'}
 
-watch(() => props.versions, versions => {
-  const previousFrom = fromId.value
-  const previousTo = toId.value
-  const ids = new Set(versions.map(item => item.id))
-  if (!ids.has(toId.value)) toId.value = versions[0]?.id || ''
-  if (!ids.has(fromId.value) || fromId.value === toId.value)
-    fromId.value = versions.find(item => item.id !== toId.value)?.id || ''
-  if (previousFrom !== fromId.value || previousTo !== toId.value) resetComparison()
+watch(() => [props.fromId, props.toId], () => {
+  resetComparison()
+  if (props.fromId && props.toId) compare()
 }, {immediate: true})
 
-function titleOf(item) {
-  return item.name || item.originalName.replace(/\.tsv$/i, '')
-}
-
 async function compare() {
-  if (!fromId.value || !toId.value || fromId.value === toId.value) {
+  if (!props.fromId || !props.toId || props.fromId === props.toId) {
     showError('请选择两个不同版本')
     return
   }
   const current = ++requestNumber
   loading.value = true
   try {
-    const params = new URLSearchParams({from: fromId.value, to: toId.value,
+    const params = new URLSearchParams({from: props.fromId, to: props.toId,
       type: type.value, query: query.value, size: '100'})
     const first = await request(`${base}?${params}&page=1`)
     const items = [...first.items]
@@ -128,24 +117,7 @@ function lineNumbers(rows) {
 <template>
   <div class="compare-panel">
     <p class="hint">从旧版本到新版本比较。可能对应和待核对的记录不会自动视为确定修改；“本词”改名会暂列为移除和新增。</p>
-    <div class="compare-selectors">
-      <label>旧版本
-        <select v-model="fromId" @change="resetComparison">
-          <option value="" disabled>请选择</option>
-          <option v-for="item in versions" :key="item.id" :value="item.id">{{ titleOf(item) }}</option>
-        </select>
-      </label>
-      <span aria-hidden="true">→</span>
-      <label>新版本
-        <select v-model="toId" @change="resetComparison">
-          <option value="" disabled>请选择</option>
-          <option v-for="item in versions" :key="item.id" :value="item.id">{{ titleOf(item) }}</option>
-        </select>
-      </label>
-      <button class="primary" :disabled="loading || !fromId || !toId || fromId === toId" @click="compare">
-        {{ loading ? '比较中…' : '开始比较' }}
-      </button>
-    </div>
+    <p v-if="loading" class="hint">正在比较版本…</p>
 
     <template v-if="result">
       <div class="summary">
@@ -198,11 +170,8 @@ function lineNumbers(rows) {
 
 <style scoped>
 .hint { color: var(--el-text-color-secondary, #66736b); font-size: .9rem; }
-.compare-selectors, .filters { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.compare-selectors { margin: 18px 0; }
-.compare-selectors label { display: flex; align-items: center; gap: 8px; }
+.filters { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 select, input { min-height: 36px; padding: 7px; border: 1px solid #ccd9ce; border-radius: 7px; max-width: 100%; }
-.compare-selectors select { min-width: 180px; }
 button { padding: 8px 14px; border: 1px solid #9bb8a1; border-radius: 7px; background: white; color: #2d6840; cursor: pointer; }
 button.primary, .filters button.active { background: #397a48; border-color: #397a48; color: white; }
 button:disabled { opacity: .5; cursor: default; }
@@ -231,5 +200,4 @@ button:disabled { opacity: .5; cursor: default; }
 .before-value, .after-value { display: block; }
 .before-value { color: #a43f3f; text-decoration: line-through; }
 .after-value { color: #24723b; }
-@media (max-width: 700px) { .compare-selectors label { width: 100%; justify-content: space-between; } }
 </style>

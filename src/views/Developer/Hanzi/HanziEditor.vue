@@ -1,4 +1,5 @@
 <script setup>
+import trashIcon from '../../../assets/icons/trash.svg'
 import {computed, onMounted, ref, watch} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 import {useI18n} from 'vue-i18n'
@@ -216,7 +217,7 @@ onMounted(() => loadHanzi(route.params.id))
         <img class="save-icon" :src="saveIcon" alt="" aria-hidden="true" />{{ isSaving ? t('hanzi_editor.saving') : t('hanzi_editor.save') }}
       </button>
       <button type="button" :disabled="isLoading || isSaving || isDeleting || !originalData" class="editor-action delete-entry" @click="deleteHanzi">
-        <svg class="delete-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v6m4-6v6"/></svg>{{ isDeleting ? '正在删除……' : '删除汉字' }}
+        <img class="delete-icon" :src="trashIcon" alt="" aria-hidden="true" />{{ isDeleting ? '正在删除……' : '删除汉字' }}
       </button>
     </div>
 
@@ -368,7 +369,7 @@ onMounted(() => loadHanzi(route.params.id))
 .delete-entry { margin-left: auto; border: 1px solid #c76868; background: #fff; color: #a63838; }
 .delete-entry:hover:not(:disabled) { background: #fff1f1; }
 .delete-entry:disabled { opacity: .5; cursor: not-allowed; }
-.delete-icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.delete-icon { width: 18px; height: 18px; }
 .back-icon { width: 16px; height: 16px; }
 .save-icon { width: 18px; height: 18px; filter: brightness(0) invert(1); }
 .dev-add-btn:disabled .save-icon { filter: brightness(0); opacity: .55; }

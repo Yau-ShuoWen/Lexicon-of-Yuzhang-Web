@@ -32,7 +32,7 @@ let hideTimer = null
 // icon 映射
 const iconMap = {
   "l0": new URL('../../assets/icons/special/true.svg', import.meta.url).href,
-  "l1": new URL('../../assets/icons/special/idea.svg', import.meta.url).href,
+  "l1": new URL('../../assets/icons/blockquoteTag/观点.svg', import.meta.url).href,
   "l2": new URL('../../assets/icons/special/half-right.svg', import.meta.url).href,
   "l3": new URL('../../assets/icons/special/none.svg', import.meta.url).href,
   "l4": new URL('../../assets/icons/special/book.svg', import.meta.url).href

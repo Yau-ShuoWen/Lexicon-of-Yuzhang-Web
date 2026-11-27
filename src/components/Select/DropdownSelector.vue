@@ -1,4 +1,6 @@
 <script setup>
+import checkIcon from '../../assets/icons/check.svg'
+import downIcon from '../../assets/icons/to-down.svg'
 import {ref, computed, onMounted, onUnmounted} from 'vue'
 import {useI18n} from 'vue-i18n'
 
@@ -62,9 +64,7 @@ onUnmounted(() => {
       <img :src="triggerIcon" alt=""/>
       <span v-text="triggerText"/>
       <!-- 展开箭头（SVG，旋转不变形、无锯齿） -->
-      <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
+      <img class="arrow" :src="downIcon" alt="" aria-hidden="true" />
     </div>
 
     <!-- 下拉选项 -->
@@ -79,9 +79,7 @@ onUnmounted(() => {
           <img :src="item.icon" alt=""/>
           <span>{{ item.label }}</span>
           <!-- 选中对勾（SVG） -->
-          <svg v-if="item.value === currentInRoute()" class="check" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 12l5 5 9-11" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
+          <img v-if="item.value === currentInRoute()" class="check" :src="checkIcon" alt="" aria-hidden="true" />
         </li>
       </ul>
     </Transition>
@@ -130,13 +128,13 @@ onUnmounted(() => {
   height: 24px;
 }
 
-/* 右侧展开箭头（SVG），随展开状态旋转 180° */
+/* 右侧展开箭头，随展开状态旋转 180° */
 .arrow {
   margin-left: auto;
   width: 14px;
   height: 14px;
   color: var(--color-text-lighter);
-  transition: transform 0.3s ease, color 0.3s ease;
+  transition: transform 0.3s ease;
 }
 
 .trigger:hover .arrow {
@@ -209,7 +207,7 @@ onUnmounted(() => {
   transform: none;
 }
 
-/* 选中对勾（SVG） */
+/* 选中对勾 */
 .check {
   margin-left: auto;
   width: 16px;
@@ -217,7 +215,7 @@ onUnmounted(() => {
   color: var(--color-primary);
 }
 
-.dropdown img {
+.dropdown img:not(.check) {
   width: 20px;
   height: 20px;
 }

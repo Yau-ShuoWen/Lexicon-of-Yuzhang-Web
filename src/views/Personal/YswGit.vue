@@ -86,7 +86,7 @@ async function save() {
         <article v-for="project in group.projects" :key="project.id" class="project-card">
           <div class="project-top">
             <a :href="project.url" target="_blank" rel="noopener noreferrer" class="project-link">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14.5a1.5 1.5 0 0 0-1.5-1.5h-13A1.5 1.5 0 0 0 4 19.5 1.5 1.5 0 0 0 5.5 21H20M8 7h8"/></svg>
+              <span class="project-book-icon" aria-hidden="true" />
               <span class="project-link__label"><span>{{ shown(project.name) }}</span><span class="external-icon" aria-hidden="true" /></span>
             </a>
           </div>
@@ -133,7 +133,7 @@ async function save() {
 .project-link__label { position: relative; display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
 .project-link__label::after { position: absolute; right: 0; bottom: 0; left: 0; height: 1px; background: currentColor; content: ''; opacity: 0; }
 .project-link:hover .project-link__label::after, .project-link:focus-visible .project-link__label::after { opacity: 1; }
-.project-link svg { flex: none; width: 21px; height: 21px; color: #64736a; }
+.project-book-icon { flex: none; width: 21px; height: 21px; background: #64736a; -webkit-mask: url('../../assets/icons/project-book.svg') center / contain no-repeat; mask: url('../../assets/icons/project-book.svg') center / contain no-repeat; }
 .project-link__label > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .project-link .external-icon { flex: none; width: 15px; height: 15px; background: currentColor; opacity: .7; -webkit-mask: url('../../assets/icons/外链.svg') center / contain no-repeat; mask: url('../../assets/icons/外链.svg') center / contain no-repeat; }
 .project-note { margin: 15px 0 14px; color: var(--color-text-light); line-height: 1.65; }

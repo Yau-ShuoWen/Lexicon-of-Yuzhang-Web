@@ -1,4 +1,6 @@
 <script setup>
+import trashIcon from '../../assets/icons/trash.svg'
+import checkIcon from '../../assets/icons/check.svg'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { request } from '../../services/request.js'
 import RichText from './RichText.vue'
@@ -6,6 +8,7 @@ import { MACHINE_SC, MACHINE_TC, packPair, retainTranslated, unpackPair } from '
 import { actionsExpanded } from '../../utils/scTcEditorPreferences.js'
 import { useUserSettings } from '../../utils/userSettings.js'
 import writingIcon from '../../assets/书写.svg'
+import questionIcon from '../../assets/icons/pinyin/question.svg'
 import expandIcon from '../../assets/icons/to-down.svg'
 import collapseIcon from '../../assets/icons/to-up.svg'
 import eyeIcon from '../../assets/icons/eye-open.svg'
@@ -355,8 +358,8 @@ defineExpose({ synchronize, synchronizeForSave, hasPendingChanges: () => changed
       <label v-if="effectiveMode !== 'sc'" class="lab-field">
         <span v-if="effectiveMode === 'pair' && !isWordLayout" class="lab-field__title">繁体
           <img v-if="isEditing('tc')" class="lab-writing" :src="writingIcon" alt="繁体编辑中" />
-          <svg v-if="isMachine('tc')" class="lab-status lab-status--machine" viewBox="0 0 24 24" role="img" aria-label="繁体机翻待检查"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.8c-1.1.8-1.7 1.2-1.7 2.6M12 17h.01"/></svg>
-          <svg v-if="isChecked" class="lab-status lab-status--checked" viewBox="0 0 24 24" role="img" aria-label="繁体已确定"><path d="m5 12 4.5 4.5L19 7"/></svg>
+          <img v-if="isMachine('tc')" class="lab-status lab-status--machine" :src="questionIcon" role="img" aria-label="繁体机翻待检查" />
+          <img v-if="isChecked" class="lab-status lab-status--checked" :src="checkIcon" role="img" aria-label="繁体已确定" />
         </span>
         <input v-if="usesInput" ref="tcBox" v-model="draft.tc" type="text" :placeholder="effectiveMode === 'pair' && isWordLayout ? '繁体' : ''" :aria-label="effectiveMode === 'pair' ? '繁体内容' : '输入内容'" :disabled="busy || (effectiveMode === 'pair' && scDirty)" @keydown="onKeydown" />
         <textarea v-else ref="tcBox" v-model="draft.tc" :aria-label="effectiveMode === 'pair' ? '繁体内容' : '输入内容'" :disabled="busy || (effectiveMode === 'pair' && scDirty)" :rows="rows" @keydown="onKeydown" @paste="isSentenceLayout && onSentencePaste($event)" @scroll="syncScroll($event, scBox)" />
@@ -364,8 +367,8 @@ defineExpose({ synchronize, synchronizeForSave, hasPendingChanges: () => changed
       <label v-if="effectiveMode !== 'tc'" class="lab-field">
         <span v-if="effectiveMode === 'pair' && !isWordLayout" class="lab-field__title">简体
           <img v-if="isEditing('sc')" class="lab-writing" :src="writingIcon" alt="简体编辑中" />
-          <svg v-if="isMachine('sc')" class="lab-status lab-status--machine" viewBox="0 0 24 24" role="img" aria-label="简体机翻待检查"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M9.5 9a2.5 2.5 0 1 1 4.2 1.8c-1.1.8-1.7 1.2-1.7 2.6M12 17h.01"/></svg>
-          <svg v-if="isChecked" class="lab-status lab-status--checked" viewBox="0 0 24 24" role="img" aria-label="简体已确定"><path d="m5 12 4.5 4.5L19 7"/></svg>
+          <img v-if="isMachine('sc')" class="lab-status lab-status--machine" :src="questionIcon" role="img" aria-label="简体机翻待检查" />
+          <img v-if="isChecked" class="lab-status lab-status--checked" :src="checkIcon" role="img" aria-label="简体已确定" />
         </span>
         <input v-if="usesInput" ref="scBox" v-model="draft.sc" type="text" :placeholder="effectiveMode === 'pair' && isWordLayout ? '简体' : ''" :aria-label="effectiveMode === 'pair' ? '简体内容' : '输入内容'" :disabled="busy || (effectiveMode === 'pair' && tcDirty)" @keydown="onKeydown" />
         <textarea v-else ref="scBox" v-model="draft.sc" :aria-label="effectiveMode === 'pair' ? '简体内容' : '输入内容'" :disabled="busy || (effectiveMode === 'pair' && tcDirty)" :rows="rows" @keydown="onKeydown" @paste="isSentenceLayout && onSentencePaste($event)" @scroll="syncScroll($event, tcBox)" />
@@ -375,9 +378,9 @@ defineExpose({ synchronize, synchronizeForSave, hasPendingChanges: () => changed
       <button v-if="!isWordLayout" type="button" class="lab-action" :aria-label="actionsExpanded ? '收起' : '展开'" :aria-expanded="actionsExpanded" @click="actionsExpanded = !actionsExpanded"><img :src="actionsExpanded ? collapseIcon : expandIcon" alt="" /></button>
       <div v-if="showActions" :class="isSentenceLayout ? 'lab-tools__menu' : 'lab-tools__inline'">
         <button v-if="richText" type="button" class="lab-action" aria-label="按住预览" @pointerdown="onPreviewPointerDown"><img :src="eyeIcon" alt="" /></button>
-        <button v-if="effectiveMode === 'pair'" type="button" class="lab-action lab-action--primary" :aria-label="busy ? '同步中' : '同步'" :disabled="busy" @click="synchronize"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h16m-5-4 5 4-5 4M3 17h16m-5-4 5 4-5 4"/></svg></button>
-        <button type="button" class="lab-action" aria-label="恢复" :disabled="busy || !changed" @click="restore"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6 4 11l5 5M4 11h11a5 5 0 0 1 0 10"/></svg></button>
-        <button type="button" class="lab-action" aria-label="清空" :disabled="busy" @click="clearAll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v6m4-6v6"/></svg></button>
+        <button v-if="effectiveMode === 'pair'" type="button" class="lab-action lab-action--primary" :aria-label="busy ? '同步中' : '同步'" :disabled="busy" @click="synchronize"><span class="lab-action-icon lab-action-icon--sync" aria-hidden="true" /></button>
+        <button type="button" class="lab-action" aria-label="恢复" :disabled="busy || !changed" @click="restore"><span class="lab-action-icon lab-action-icon--restore" aria-hidden="true" /></button>
+        <button type="button" class="lab-action" aria-label="清空" :disabled="busy" @click="clearAll"><img :src="trashIcon" alt="" aria-hidden="true" /></button>
       </div>
     </div>
     <p v-if="error" class="lab-error" role="alert">{{ error }}</p>
@@ -428,6 +431,9 @@ defineExpose({ synchronize, synchronizeForSave, hasPendingChanges: () => changed
 .lab-action:disabled { opacity: .5; cursor: not-allowed; }
 .lab-action svg, .lab-action img { width: 18px; height: 18px; flex: none; }
 .lab-action svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.lab-action-icon { display: block; width: 18px; height: 18px; flex: none; background: currentColor; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+.lab-action-icon--sync { -webkit-mask-image: url('../../assets/icons/sync.svg'); mask-image: url('../../assets/icons/sync.svg'); }
+.lab-action-icon--restore { -webkit-mask-image: url('../../assets/icons/restore.svg'); mask-image: url('../../assets/icons/restore.svg'); }
 .lab-error { color: #b42318; margin: 12px 0 0; }
 .lab-preview-overlay { position: absolute; inset: 0; z-index: 3; box-sizing: border-box; container-type: inline-size; overflow: auto; padding: 24px; border-radius: 16px; background: #fff; color: #203228; box-shadow: 0 10px 28px rgba(26, 52, 34, .13); }
 .lab-preview-overlay--compact { position: fixed; inset: auto; top: 50%; left: 50%; z-index: 3000; width: min(760px, calc(100vw - 32px)); max-height: min(70vh, 560px); padding: 20px; transform: translate(-50%, -50%); }

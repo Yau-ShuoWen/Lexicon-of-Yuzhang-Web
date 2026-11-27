@@ -1,4 +1,5 @@
 <script setup>
+import trashIcon from '../../../assets/icons/trash.svg'
 import {nextTick, onUnmounted, ref} from 'vue'
 import plusIcon from '../../../assets/icons/plus-white.svg'
 
@@ -157,7 +158,7 @@ onUnmounted(() => {
       </button>
       <div class="hanzi-sortable__content"><slot :item="item" :index="index" /></div>
       <button type="button" class="hanzi-sortable__remove" :aria-label="`删除${itemLabel}`" :title="`删除${itemLabel}`" @click="removeItem(index)">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v6m4-6v6" /></svg>
+        <img :src="trashIcon" alt="" aria-hidden="true" />
       </button>
     </div>
     <button type="button" class="hanzi-sortable__add" :aria-label="`添加${itemLabel}`" :title="`添加${itemLabel}`" @click="addItem"><img :src="plusIcon" alt="" /></button>
@@ -178,7 +179,7 @@ onUnmounted(() => {
 .hanzi-sortable__content { min-width: 0; }
 .hanzi-sortable__remove { display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 8px; background: transparent; color: #b45d5d; cursor: pointer; }
 .hanzi-sortable__remove:hover { background: #fff1f1; }
-.hanzi-sortable__remove svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.hanzi-sortable__remove img { width: 21px; height: 21px; }
 .hanzi-sortable__add { display: grid; place-items: center; width: 58px; height: 58px; padding: 0; border: 1px solid #58a869; border-radius: 10px; background: #58a869; cursor: pointer; }
 .hanzi-sortable__add:hover { background: #4c985c; border-color: #4c985c; }
 .hanzi-sortable__add img { width: 27px; height: 27px; }

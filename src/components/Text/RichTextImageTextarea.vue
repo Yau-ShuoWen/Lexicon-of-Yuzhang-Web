@@ -2321,7 +2321,7 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 .rich-image-editor :deep(.rich-image-editor__table-frame::after) { opacity: var(--table-shadow-right, 0); box-shadow: inset -8px 0 9px -5px rgb(0 0 0 / 12%); }
 .rich-image-editor :deep(.rich-image-editor__table-frame--compact) { width: fit-content; }
 .rich-image-editor :deep(.rich-image-editor__table-scroll) { max-width: 100%; overflow-x: auto; border-radius: 7px; }
-.rich-image-editor :deep(.rich-image-editor__table-frame.ProseMirror-selectednode), .rich-image-editor :deep(.rich-image-editor__table-frame--selected), .rich-image-editor :deep(.rich-image-editor__table-frame--menu-active) { border: 3px solid #417a51; }
+.rich-image-editor :deep(.rich-image-editor__table-frame.ProseMirror-selectednode), .rich-image-editor :deep(.rich-image-editor__table-frame--selected), .rich-image-editor :deep(.rich-image-editor__table-frame--menu-active) { border-color: #417a51; outline: 2px solid #417a51; outline-offset: -2px; }
 .rich-image-editor :deep(.rich-image-editor__table-frame--selected *::selection), .rich-image-editor :deep(.rich-image-editor__table-frame.ProseMirror-selectednode *::selection) { color: inherit; background: transparent; }
 .rich-image-editor :deep(.rich-image-editor__table) { width: 100%; border-collapse: collapse; table-layout: auto; }
 .rich-image-editor :deep(.rich-image-editor__table--compact) { width: max-content; max-width: 100%; }

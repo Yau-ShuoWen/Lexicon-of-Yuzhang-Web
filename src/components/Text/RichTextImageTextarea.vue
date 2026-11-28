@@ -23,7 +23,11 @@ import ungroupIcon from '../../assets/icons/ungroup.svg'
 import copyIcon from '../../assets/icons/copy.svg'
 import cutIcon from '../../assets/icons/cut.svg'
 import trashIcon from '../../assets/icons/trash.svg'
+import pasteExampleIcon from '../../assets/icons/paste-example.svg'
+import checkExampleIcon from '../../assets/icons/check-example.svg'
 import { attachTableScrollShadow } from '../../utils/richText/tableScrollShadow.js'
+import { hydrateExamplePinyin } from '../../utils/richText/examplePinyinDisplay.js'
+import { checkExample, consumeExample, decodeExample, emptyExample, encodeExample, examplePinyinHtml, exampleRubyHtml, recognizeExample } from '../../utils/richText/exampleBlock.js'
 import { clearDiaryTableShadows, renderDiaryBody } from '../../views/Diary/diaryBodyStyle.js'
 import { BLOCKQUOTE_TAG_MAP, UNDEFINED_BLOCKQUOTE_STYLE, blockquoteStyleForTag, blockquoteStyleVariables } from '../../utils/blockquote.js'
 import quoteTagIcon from '../../assets/icons/calendar/bookmark.svg'
@@ -185,6 +189,17 @@ const fullPreviewBody = ref(null)
 const plainMode = ref(false)
 const plainText = ref('')
 const plainTextarea = ref(null)
+function createExample() {
+  const instance = editor.value
+  if (!instance) return
+  const insertAt = pendingInsertPosition ?? instance.state.selection.from
+  closeInsertMenu()
+  const $position = instance.state.doc.resolve(Math.min(insertAt, instance.state.doc.content.size))
+  const empty = $position.depth && $position.node(1).type.name === 'paragraph' && !$position.node(1).content.size
+  const range = empty ? { from: $position.before(1), to: $position.after(1) } : $position.depth ? $position.after(1) : $position.pos
+  instance.commands.insertContentAt(range, { type: 'editorExample', attrs: { value: emptyExample() } })
+  pendingInsertPosition = null
+}
 
 function renderFullPreview() {
   const body = fullPreviewBody.value
@@ -351,6 +366,8 @@ function toDocument(value) {
     type: 'doc',
     content: lines.flatMap((sourceLine, index) => {
       if (index < coveredUntil) return []
+      const example = consumeExample(lines, index)
+      if (example) { coveredUntil = example.end; return [{ type: 'editorExample', attrs: { value: example.value } }] }
       const quote = quoteFromLines(lines, index)
       if (quote) { coveredUntil = quote.end; return [quote.node] }
       const table = tableFromLines(lines, index)
@@ -375,6 +392,7 @@ function toDocument(value) {
   }
 }
 function textOf(node) {
+  if (node.type === 'editorExample') return encodeExample(node.attrs.value)
   if (node.type === 'editorQuote') {
     const lines = (node.content || []).map(textOf)
     if (node.attrs?.tag === 'tag') {
@@ -412,6 +430,8 @@ function textOf(node) {
   return (node.content || []).map(textOf).join('')
 }
 function plainFromSlice(slice) {
+  if (slice.content.content.some(node => node.type.name === 'editorExample'))
+    return slice.content.content.map(node => textOf(node.toJSON())).join('\n')
   let containsQuote = false
   slice.content.forEach(node => {
     if (node.type.name === 'editorQuote' || node.type.name === 'quoteTitle') containsQuote = true
@@ -424,7 +444,7 @@ function plainFromSlice(slice) {
 }
 function plainTextSlice(text, schema) {
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
-  if (lines.some((_, index) => tableFromLines(lines, index) || quoteFromLines(lines, index))) {
+  if (lines.some((_, index) => consumeExample(lines, index) || tableFromLines(lines, index) || quoteFromLines(lines, index))) {
     return new Slice(Fragment.fromArray(toDocument(text).content.map(node => schema.nodeFromJSON(node))), 0, 0)
   }
   const paragraphs = text.replace(/\r\n?/g, '\n').split('\n').map(line => {
@@ -647,6 +667,7 @@ function showFormatBubble() {
 }
 function onEditorPointerDown(event) {
   if (event.pointerType === 'mouse' && event.button !== 0) { formatBubble.value = null; return }
+  if (event.target.closest?.('.rich-image-editor__example')) return
   if (!event.target.closest?.('.rich-image-editor__body')) return
   const frame = event.target.closest?.('.rich-image-editor__table-frame')
   const cell = event.target.closest?.('[data-editor-cell]')
@@ -1043,6 +1064,13 @@ function openInsertMenuAt(position, x, y) {
     y: Math.max(8, Math.min(y, window.innerHeight - 100))
   }
 }
+function openExampleMenu(position, value, x, y) {
+  const node = editor.value?.state.doc.nodeAt(position)
+  if (node?.type.name !== 'editorExample') return
+  insertMenu.value = { kind: 'example-actions', position, value: structuredClone(value),
+    x: Math.max(8, Math.min(x, window.innerWidth - 170)),
+    y: Math.max(8, Math.min(y, window.innerHeight - 120)) }
+}
 function onEditorContextMenu(view, event) {
   if (event.target.closest?.('.rich-image-editor__picture, .rich-image-editor__group')) return false
   formatBubble.value = null
@@ -1148,6 +1176,19 @@ async function operateTable(action) {
     catch { alert('复制表格失败，请检查剪贴板权限'); return }
   }
   if (action !== 'copy') removeTableAt(instance.view, menu.position)
+  closeInsertMenu()
+}
+async function operateExample(action) {
+  const menu = insertMenu.value
+  const instance = editor.value
+  if (menu?.kind !== 'example-actions' || !instance) return
+  const node = instance.state.doc.nodeAt(menu.position)
+  if (node?.type.name !== 'editorExample') { closeInsertMenu(); return }
+  if (action !== 'delete') {
+    try { await navigator.clipboard.writeText(encodeExample(menu.value)) }
+    catch { alert('复制例句失败，请检查剪贴板权限'); return }
+  }
+  if (action !== 'copy') instance.view.dispatch(instance.state.tr.delete(menu.position, menu.position + node.nodeSize))
   closeInsertMenu()
 }
 function addTableFromMenu(kind) {
@@ -1635,6 +1676,176 @@ const EditorTableCell = Node.create({
   renderHTML() { return ['td', { 'data-editor-cell': '' }, 0] }
 })
 
+const EditorExample = Node.create({
+  name: 'editorExample', group: 'block', atom: true, isolating: true, selectable: false, draggable: false,
+  addAttributes() { return { value: { default: emptyExample(), parseHTML: element => decodeExample(element.getAttribute('data-example-source') || '') } } },
+  parseHTML() { return [{ tag: 'div[data-editor-example]' }] },
+  renderHTML({ node }) { return ['div', { 'data-editor-example': '', 'data-example-source': encodeExample(node.attrs.value),
+    class: 'rich-image-editor__example', contenteditable: 'false' }, '例句'] },
+  addNodeView() {
+    return ({ node, getPos }) => {
+      const dom = document.createElement('div')
+      dom.className = 'rich-image-editor__example'
+      dom.contentEditable = 'false'
+      dom.draggable = false
+      dom.addEventListener('dragstart', event => { event.preventDefault(); event.stopPropagation() }, true)
+      let draft = structuredClone(node.attrs.value)
+      let savedSource = encodeExample(node.attrs.value)
+      let editing = !draft.word && !draft.pinyin && !draft.translation
+      const input = (value, label, changed) => {
+        const element = document.createElement('div')
+        element.textContent = value
+        element.contentEditable = String(!props.disabled)
+        element.setAttribute('role', 'textbox')
+        element.setAttribute('aria-label', label)
+        element.spellcheck = false
+        element.addEventListener('pointerdown', event => event.stopPropagation())
+        element.addEventListener('input', () => {
+          const value = label === '读音' ? element.textContent.replace(/^\[|\]$/g, '') : element.innerText
+          changed(value)
+          showIssues()
+        })
+        return element
+      }
+      const button = (label, action) => {
+        const element = document.createElement('button')
+        element.type = 'button'
+        element.textContent = label
+        element.disabled = props.disabled
+        element.addEventListener('click', action)
+        return element
+      }
+      const issues = document.createElement('div')
+      issues.className = 'rich-image-editor__example-issues'
+      const showIssues = () => { issues.textContent = checkExample(draft).join('；') }
+      const save = () => {
+        const position = getPos()
+        const current = editor.value?.state.doc.nodeAt(position)
+        if (current?.type.name !== 'editorExample') return
+        editing = false
+        editor.value.view.dispatch(editor.value.state.tr.setNodeMarkup(position, undefined, { value: structuredClone(draft) }))
+        if (dom.classList.contains('rich-image-editor__example--editing')) render()
+      }
+      const display = () => {
+        const sentence = document.createElement('div')
+        sentence.className = 'rich-image-editor__example-sentence'
+        sentence.innerHTML = exampleRubyHtml(draft)
+        const translation = document.createElement('div')
+        translation.className = 'rich-image-editor__example-translation'
+        translation.textContent = draft.translation
+        dom.append(sentence, translation)
+        if (draft.supplement) {
+          const supplement = document.createElement('div')
+          supplement.className = 'rich-image-editor__example-supplement'
+          supplement.textContent = draft.supplement
+          dom.append(supplement)
+        }
+        queueMicrotask(() => hydrateExamplePinyin(dom, window.location.pathname.split('/')[2]))
+        if (draft.related.length) {
+          const related = document.createElement('div')
+          related.className = 'rich-image-editor__example-related'
+          draft.related.forEach((item, index) => {
+            if (index) related.append(document.createTextNode('；'))
+            related.append(document.createTextNode(`${item.word} `))
+            const pinyin = document.createElement('span')
+            pinyin.innerHTML = examplePinyinHtml(item.pinyin)
+            related.append(pinyin)
+          })
+          dom.append(related)
+        }
+      }
+      const render = () => {
+        dom.dataset.editorExample = ''
+        dom.dataset.exampleSource = encodeExample(draft)
+        dom.replaceChildren()
+        dom.classList.toggle('rich-image-editor__example--editing', editing)
+        if (!editing) { display(); return }
+        const paste = button('粘贴', async () => {
+          try {
+            const source = await navigator.clipboard.readText()
+            const recognized = recognizeExample(source)
+            if (recognized) { draft = recognized; render() }
+            else issues.textContent = '剪贴板内容未识别为例句表格'
+          } catch {
+            issues.textContent = '无法读取剪贴板，请允许浏览器访问剪贴板'
+          }
+        })
+        paste.className = 'rich-image-editor__example-paste'
+        const pasteIcon = document.createElement('img')
+        pasteIcon.src = pasteExampleIcon
+        pasteIcon.alt = ''
+        paste.prepend(pasteIcon)
+        const table = document.createElement('table')
+        const row = (key, value, change) => {
+          const tr = document.createElement('tr')
+          if (key === '读音') tr.className = 'rich-image-editor__example-pinyin-row'
+          const th = document.createElement('th')
+          th.textContent = key
+          const td = document.createElement('td')
+          if (key === '读音') td.append(document.createTextNode('['))
+          td.append(input(value, key, change))
+          if (key === '读音') td.append(document.createTextNode(']'))
+          tr.append(th, td)
+          table.append(tr)
+        }
+        row('例句', draft.translation, value => { draft.translation = value })
+        row('说法', draft.word, value => { draft.word = value })
+        row('读音', draft.pinyin, value => { draft.pinyin = value })
+        const supplementRow = document.createElement('tr')
+        const supplementHeader = document.createElement('th')
+        supplementHeader.textContent = '补充'
+        const supplementCell = document.createElement('td')
+        const supplement = input(draft.supplement || '', '补充', value => { draft.supplement = value })
+        supplement.setAttribute('aria-label', '补充')
+        supplementCell.append(supplement)
+        supplementRow.append(supplementHeader, supplementCell)
+        table.append(supplementRow)
+        const done = button('', save)
+        done.className = 'rich-image-editor__example-done'
+        done.setAttribute('aria-label', '完成编辑')
+        done.title = '完成编辑'
+        const checkIcon = document.createElement('img')
+        checkIcon.src = checkExampleIcon
+        checkIcon.alt = ''
+        done.append(checkIcon)
+        const actionRow = document.createElement('tr')
+        const actionCell = document.createElement('td')
+        actionCell.colSpan = 2
+        const actionContent = document.createElement('div')
+        actionContent.className = 'rich-image-editor__example-actions'
+        actionContent.append(issues, paste, done)
+        actionCell.append(actionContent)
+        actionRow.append(actionCell)
+        table.append(actionRow)
+        dom.append(table)
+        showIssues()
+      }
+      render()
+      dom.addEventListener('dblclick', event => {
+        if (editing || props.disabled) return
+        event.preventDefault()
+        editing = true
+        render()
+        dom.querySelector('table [contenteditable="true"]')?.focus()
+      })
+      dom.addEventListener('contextmenu', event => {
+        event.preventDefault()
+        event.stopPropagation()
+        openExampleMenu(getPos(), draft, event.clientX, event.clientY)
+      })
+      return { dom, update(current) {
+        if (current.type.name !== 'editorExample') return false
+        const nextSource = encodeExample(current.attrs.value)
+        if (nextSource === savedSource) return true
+        savedSource = nextSource
+        draft = structuredClone(current.attrs.value)
+        render()
+        return true
+      }, stopEvent: event => dom.contains(event.target), ignoreMutation: () => true }
+    }
+  }
+})
+
 const ListMarker = Node.create({
   name: 'listMarker',
   group: 'inline',
@@ -2034,7 +2245,7 @@ onMounted(() => {
       heading: false, horizontalRule: false, italic: false, link: false,
       listItem: false, listKeymap: false, orderedList: false, strike: false,
       underline: false, trailingNode: false, paragraph: false
-    }), EditorParagraph, EditorQuote, QuoteTitle, EditorTable, EditorTableRow, EditorTableCell, ListMarker, RichFormat, RichComment, FormatBoundary, ...(props.imagesEnabled ? [DiaryImageGroup, DiaryImage.configure({ inline: true })] : [])],
+    }), EditorParagraph, EditorQuote, QuoteTitle, EditorTable, EditorTableRow, EditorTableCell, EditorExample, ListMarker, RichFormat, RichComment, FormatBoundary, ...(props.imagesEnabled ? [DiaryImageGroup, DiaryImage.configure({ inline: true })] : [])],
     editorProps: {
       attributes: { class: 'rich-image-editor__body', 'aria-label': props.placeholder, spellcheck: 'false' },
       decorations: state => {
@@ -2253,6 +2464,11 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
           <button type="button" role="menuitem" @click="operateTable('cut')"><img :src="cutIcon" alt="" />剪切表格</button>
           <button type="button" role="menuitem" @click="operateTable('delete')"><img :src="trashIcon" alt="" />删除表格</button>
         </template>
+        <template v-else-if="insertMenu.kind === 'example-actions'">
+          <button type="button" role="menuitem" @click="operateExample('copy')"><img :src="copyIcon" alt="" />复制例句</button>
+          <button type="button" role="menuitem" @click="operateExample('cut')"><img :src="cutIcon" alt="" />剪切例句</button>
+          <button type="button" role="menuitem" @click="operateExample('delete')"><img :src="trashIcon" alt="" />删除例句</button>
+        </template>
         <form v-else-if="insertMenu.kind === 'table-create'" class="rich-image-editor__table-create" @submit.prevent="createTable">
           <div class="rich-image-editor__menu-heading">创建竖向表格</div>
           <div class="rich-image-editor__menu-field rich-image-editor__table-count"><label for="rich-editor-table-rows">行数</label><div class="rich-image-editor__table-count-control"><button type="button" aria-label="减少一行" :disabled="insertMenu.rows <= 1" @click="adjustTableDraft('rows', -1)"><img :src="leftIcon" alt="" /></button><input id="rich-editor-table-rows" v-model.number="insertMenu.rows" type="number" min="1" required /><button type="button" aria-label="增加一行" @click="adjustTableDraft('rows', 1)"><img :src="rightIcon" alt="" /></button></div></div>
@@ -2263,6 +2479,7 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
         </form>
         <template v-else>
           <button type="button" role="menuitem" @click="openTableDraft">创建表格</button>
+          <button type="button" role="menuitem" @click="createExample">创建例句</button>
           <button type="button" role="menuitem" @click="createQuote">创建引用区块</button>
           <button v-if="imagesEnabled" type="button" role="menuitem" @click="insertImageFromMenu">插入图片</button>
           <button v-if="imagesEnabled" type="button" role="menuitem" @click="insertGroupFromMenu">插入图片组</button>
@@ -2276,6 +2493,35 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 </template>
 
 <style scoped>
+.rich-image-editor :deep(.rich-image-editor__example) { box-sizing: border-box; max-width: 100%; margin: 10px 0; padding: 18px 22px; border: 1px solid #b9cdbb; border-radius: 18px; }
+.rich-image-editor :deep(.rich-image-editor__example-sentence) { margin: 20px 0 18px; font-size: 1.55em; line-height: 1.6; }
+.rich-image-editor :deep(.rich-image-editor__example-sentence rt) { display: block; color: #236039; font-size: .72em; font-weight: normal; line-height: 1.35; }
+.rich-image-editor :deep(.rich-image-editor__example-sentence ruby) { display: inline-flex; flex-direction: column-reverse; align-items: center; margin-right: .18em; vertical-align: bottom; white-space: nowrap; }
+.rich-image-editor :deep(.rich-image-editor__example-sentence rt .rt-pinyin) { font-size: 1em; }
+.rich-image-editor :deep(.rt-example-keyword) { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.rich-image-editor :deep(.rich-image-editor__example-keyword) { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.rich-image-editor :deep(.rich-image-editor__example-related) { margin-top: 14px; color: #425347; font-size: .9em; }
+.rich-image-editor :deep(.rich-image-editor__example-translation) { font-size: 1.35em; line-height: 1.6; }
+.rich-image-editor :deep(.rich-image-editor__example-supplement) { margin-top: 10px; white-space: pre-line; }
+.rich-image-editor :deep(.rich-image-editor__example--editing) { display: table; width: fit-content; max-width: 100%; padding: 0; border: 0; border-radius: 0; }
+.rich-image-editor :deep(.rich-image-editor__example--editing table) { width: auto; max-width: 100%; border: 1px solid #b9cdbb; border-radius: 7px; border-collapse: separate; border-spacing: 0; overflow: hidden; }
+.rich-image-editor :deep(.rich-image-editor__example--editing th), .rich-image-editor :deep(.rich-image-editor__example--editing td) { padding: 8px 10px; border-right: 1px solid #cbd9cd; border-bottom: 1px solid #cbd9cd; }
+.rich-image-editor :deep(.rich-image-editor__example--editing tr:last-child th), .rich-image-editor :deep(.rich-image-editor__example--editing tr:last-child td) { border-bottom: 0; }
+.rich-image-editor :deep(.rich-image-editor__example--editing td) { border-right: 0; }
+.rich-image-editor :deep(.rich-image-editor__example--editing th) { width: 1%; white-space: nowrap; font-weight: 600; background: #f5f8f5; }
+.rich-image-editor :deep(.rich-image-editor__example--editing [role="textbox"]) { min-width: 12em; max-width: 35em; min-height: 1.5em; outline: none; white-space: pre-wrap; }
+.rich-image-editor :deep(.rich-image-editor__example-actions) { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.rich-image-editor :deep(.rich-image-editor__example-actions button) { flex: none; white-space: nowrap; }
+.rich-image-editor :deep(.rich-image-editor__example-actions .rich-image-editor__example-issues) { margin-right: auto; }
+.rich-image-editor :deep(.rich-image-editor__example-actions .rich-image-editor__example-issues:empty) { display: none; }
+.rich-image-editor :deep(.rich-image-editor__example-done) { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 4px; }
+.rich-image-editor :deep(.rich-image-editor__example-done img) { width: 19px; height: 19px; }
+.rich-image-editor :deep(.rich-image-editor__example button) { margin: 5px; }
+.rich-image-editor :deep(.rich-image-editor__example-paste) { display: inline-flex; align-items: center; gap: 5px; }
+.rich-image-editor :deep(.rich-image-editor__example-paste img) { width: 18px; height: 18px; }
+.rich-image-editor :deep(.rich-image-editor__example-issues) { color: #a33; }
+.rich-image-editor :deep(.rich-image-editor__example-pinyin-row td) { display: flex; align-items: center; }
+.rich-image-editor :deep(.rich-image-editor__example-pinyin-row [role="textbox"]) { flex: 1; min-width: 0; }
 .rich-image-editor { width: 100%; }
 .rich-image-editor__file-input { position: absolute; width: 1px; height: 1px; padding: 0; opacity: 0; overflow: hidden; pointer-events: none; }
 .rich-image-editor__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; color: var(--color-text); font-weight: 600; }

@@ -7,20 +7,17 @@ export const DEFAULT_USER_SETTINGS = Object.freeze({
   languageStyle: 'sc',
   editorLanguage: 'pair',
   mandarinNotation: 'pinyin',
-  dialectNotations: ['standard', 'ganCommon'],
+  generalDialectPinyin: 'standard',
+  dictionaryPinyin: 'selected',
   soundEnabled: true,
   weekdayStyle: 'weekday'
 })
 
-const DIALECT_NOTATIONS = new Set(['standard', 'ganCommon', 'other', 'yzcIPA', 'dictIPA'])
-const LEGACY_DIALECT_NOTATIONS = {
-  dictionaryIpa: 'yzcIPA',
-  alternate: 'other',
-  referenceIpa: 'dictIPA'
-}
 const VALID_VALUES = {
   languageStyle: new Set(['sc', 'tc']),
   editorLanguage: new Set(['sc', 'tc', 'pair']),
+  generalDialectPinyin: new Set(['standard', 'ganCommon']),
+  dictionaryPinyin: new Set(['selected', 'dictIPA']),
   mandarinNotation: new Set(['pinyin', 'zhuyin', 'parallel']),
   weekdayStyle: new Set(['weekday', 'youbi'])
 }
@@ -28,22 +25,18 @@ const VALID_VALUES = {
 export function getUserSettings() {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')
-    const dialectNotations = Array.isArray(stored.dialectNotations)
-      ? [...new Set(stored.dialectNotations
-          .map(item => LEGACY_DIALECT_NOTATIONS[item] || item)
-          .filter(item => DIALECT_NOTATIONS.has(item)))]
-      : [...DEFAULT_USER_SETTINGS.dialectNotations]
     return {
       languageStyle: VALID_VALUES.languageStyle.has(stored.languageStyle) ? stored.languageStyle : DEFAULT_USER_SETTINGS.languageStyle,
       editorLanguage: VALID_VALUES.editorLanguage.has(stored.editorLanguage) ? stored.editorLanguage :
         (VALID_VALUES.editorLanguage.has(localStorage.getItem('sc-tc-default-edit-language')) ? localStorage.getItem('sc-tc-default-edit-language') : DEFAULT_USER_SETTINGS.editorLanguage),
       mandarinNotation: VALID_VALUES.mandarinNotation.has(stored.mandarinNotation) ? stored.mandarinNotation : DEFAULT_USER_SETTINGS.mandarinNotation,
-      dialectNotations: dialectNotations.length ? dialectNotations : [...DEFAULT_USER_SETTINGS.dialectNotations],
+      generalDialectPinyin: VALID_VALUES.generalDialectPinyin.has(stored.generalDialectPinyin) ? stored.generalDialectPinyin : DEFAULT_USER_SETTINGS.generalDialectPinyin,
+      dictionaryPinyin: VALID_VALUES.dictionaryPinyin.has(stored.dictionaryPinyin) ? stored.dictionaryPinyin : DEFAULT_USER_SETTINGS.dictionaryPinyin,
       soundEnabled: typeof stored.soundEnabled === 'boolean' ? stored.soundEnabled : DEFAULT_USER_SETTINGS.soundEnabled,
       weekdayStyle: VALID_VALUES.weekdayStyle.has(stored.weekdayStyle) ? stored.weekdayStyle : DEFAULT_USER_SETTINGS.weekdayStyle
     }
   } catch {
-    return {...DEFAULT_USER_SETTINGS, dialectNotations: [...DEFAULT_USER_SETTINGS.dialectNotations]}
+    return {...DEFAULT_USER_SETTINGS}
   }
 }
 
@@ -75,11 +68,7 @@ export function useUserSettings() {
   const settings = reactive(getUserSettings())
   const unsubscribe = subscribeUserSettings(value => {
     for (const [key, nextValue] of Object.entries(value)) {
-      if (key === 'dialectNotations') {
-        if (settings.dialectNotations.join('\0') !== nextValue.join('\0')) {
-          settings.dialectNotations = [...nextValue]
-        }
-      } else if (settings[key] !== nextValue) {
+      if (settings[key] !== nextValue) {
         settings[key] = nextValue
       }
     }

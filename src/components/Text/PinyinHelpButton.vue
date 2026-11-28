@@ -6,14 +6,12 @@ import PinyinResultTable from './PinyinResultTable.vue'
 import questionIcon from '../../assets/icons/pinyin/question.svg'
 import { formatRichText } from '../../utils/textFormatter.js'
 import { selectPinyinPairs } from '../../utils/pinyinNotations.js'
-import { useUserSettings } from '../../utils/userSettings.js'
 
 const props = defineProps({
   initialPinyinBlock: { type: String, default: '' }
 })
 const visible = ref(false)
 const route = useRoute()
-const settings = useUserSettings()
 const isTraditional = computed(() => route.params.language === 'tc')
 const settingsRoute = computed(() => ({
   name: 'Settings',
@@ -39,7 +37,7 @@ function parsePinyinBlock(value) {
   }).filter(pair => pair.label && pair.valueItems.length)
 }
 
-const pairs = computed(() => selectPinyinPairs(parsePinyinBlock(props.initialPinyinBlock), settings))
+const pairs = computed(() => selectPinyinPairs(parsePinyinBlock(props.initialPinyinBlock)))
 </script>
 
 <template>
@@ -48,8 +46,8 @@ const pairs = computed(() => selectPinyinPairs(parsePinyinBlock(props.initialPin
   </button>
   <UnifiedModal v-model="visible" title="拼音说明" plain elevated :backdrop-blur="false">
     <p class="pinyin-help-notice">
-      <template v-if="isTraditional">提示：所有綠色的拼音都可以點擊，點擊之後會看到不同種類的拼音版本。要個性化拼音版本，請轉到</template>
-      <template v-else>提示：所有绿色的拼音都可以点击，点击之后会看到不同种类的拼音版本。要个性化拼音版本，请转到</template>
+      <template v-if="isTraditional">要修改文本中的拼音格式，請轉到</template>
+      <template v-else>要修改文本中的拼音格式，请转到</template>
       <router-link :to="settingsRoute" @click="visible = false">{{ isTraditional ? '設置' : '设置' }}</router-link>。
     </p>
     <PinyinResultTable :pairs="pairs" appearance="plain" class="pinyin-help-result" />

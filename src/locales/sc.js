@@ -486,6 +486,17 @@ export default {
             empty_public_title: '公开版本为空', empty_public: '{labels}为空，确定仍然提交吗？', submit_anyway: '仍然提交',
         },
     },
+    settingsPage: {
+        title: '设置', brand: '豫章词', display: '语言与显示', websiteLanguage: '网站语言', saveLanguage: '保存语言设置并刷新',
+        simplifiedChinese: '简体中文', traditionalChinese: '繁体中文',
+        mandarinNotation: '普通话标注', pinyin: '拼音', zhuyin: '注音', parallel: '并列',
+        dialectPinyin: '方言拼音', nanchang: '南昌话', generalText: '一般文本', dictionaryText: '辞书文本',
+        standardPinyin: '词典式拼音', ganCommonPinyin: '赣语通用拼音', dictionaryIPA: '辞书对应国际音标',
+        specialInput: 'ë、ẹ 的输入', ganCommonInput: '赣语通用输入法',
+        generalSettings: '通用设置', sound: '操作音效', calendarName: '日历称呼', weekday: '星期', youbi: '曜日',
+        confirmTitle: '确认修改语言吗', confirmMessage: '对于正在编辑的内容和搜索的内容，结果可能不同，修改将在新页面生效。',
+        cancel: '取消', confirm: '确认修改'
+    },
     personal: {
         about: {
             title: '关于',

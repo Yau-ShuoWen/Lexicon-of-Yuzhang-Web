@@ -13,7 +13,7 @@ const editorLanguageOptions = [
   { value: 'tc', label: '繁体' },
   { value: 'pair', label: '简繁体对照' }
 ]
-watch(() => settings.editorLanguage, () => saveUserSettings({ ...settings, dialectNotations: [...settings.dialectNotations] }))
+watch(() => settings.editorLanguage, () => saveUserSettings({ ...settings }))
 const sizes = [
   { value: 'large', label: '大' },
   { value: 'middle', label: '中' },

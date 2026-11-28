@@ -2,101 +2,54 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useHead } from '@vueuse/head'
 import { useRoute, useRouter } from 'vue-router'
-import { DEFAULT_USER_SETTINGS, saveUserSettings, useUserSettings } from '../../utils/userSettings.js'
+import { useI18n } from 'vue-i18n'
+import { saveUserSettings, useUserSettings } from '../../utils/userSettings.js'
 import { accountSettings, setLacKeyboardScheme } from '../../utils/accountSettings.js'
-import { isLoggedIn } from '../../utils/auth.js'
-import { PINYIN_NOTATIONS } from '../../utils/pinyinNotations.js'
 import { formatRichText } from '../../utils/textFormatter.js'
 import { getLanguageFromPath } from '../../utils/languageSwitcher.js'
-import PinyinResultTable from '../../components/Text/PinyinResultTable.vue'
 import UnifiedModal from '../../components/Window/UnifiedModal.vue'
 import languageIcon from '../../assets/icons/LanguageAndDialect/transfer_sc_tc.svg'
 import soundIcon from '../../assets/icons/audio.svg'
 import calendarIcon from '../../assets/icons/calendar/book.svg'
 import pinyinIcon from '../../assets/icons/settings/pinyin.svg'
-import keyboardIcon from '../../assets/icons/pinyin/keyboard.svg'
-import questionIcon from '../../assets/icons/pinyin/question.svg'
 
 const settings = useUserSettings()
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 const currentLanguageInRoute = () => getLanguageFromPath(route.path)
 const pendingLanguageStyle = ref(currentLanguageInRoute() || settings.languageStyle)
 const languageConfirmVisible = ref(false)
-const inputMethodHelpVisible = ref(false)
-const draggedDialectNotation = ref('')
-useHead({title: '设置｜豫章词'})
+useHead({title: computed(() => `${t('settingsPage.title')}｜${t('settingsPage.brand')}`)})
 
 const languageOptions = [
-  {value: 'sc', label: '简体中文'},
-  {value: 'tc', label: '繁體中文'}
+  {value: 'sc', labelKey: 'simplifiedChinese'},
+  {value: 'tc', labelKey: 'traditionalChinese'}
 ]
 const mandarinOptions = [
-  {value: 'pinyin', label: '拼音'},
-  {value: 'zhuyin', label: '注音'},
-  {value: 'parallel', label: '并列'}
+  {value: 'pinyin', labelKey: 'pinyin'},
+  {value: 'zhuyin', labelKey: 'zhuyin'},
+  {value: 'parallel', labelKey: 'parallel'}
 ]
-const dialectOptions = PINYIN_NOTATIONS
 const weekdayOptions = [
-  {value: 'weekday', label: '星期', preview: ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日']},
-  {value: 'youbi', label: '曜日', preview: ['月曜日', '火曜日', '水曜日', '木曜日', '金曜日', '土曜日', '日曜日']}
+  {value: 'weekday', labelKey: 'weekday', preview: ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日']},
+  {value: 'youbi', labelKey: 'youbi', preview: ['月曜日', '火曜日', '水曜日', '木曜日', '金曜日', '土曜日', '日曜日']}
 ]
 
 const languageChanged = computed(() => pendingLanguageStyle.value !== currentLanguageInRoute())
 const todayIndex = (new Date().getDay() + 6) % 7
 const todayPreview = computed(() => weekdayOptions.find(item => item.value === settings.weekdayStyle).preview[todayIndex])
-const selectedDialectOptions = computed(() => {
-  const options = new Map(dialectOptions.map(item => [item.value, item]))
-  return settings.dialectNotations.map(value => options.get(value)).filter(Boolean)
-})
-const disabledDialectOptions = computed(() => {
-  const selected = new Set(settings.dialectNotations)
-  return dialectOptions.filter(item => !selected.has(item.value))
-})
-const notationLabel = option => route.params.language === 'tc' ? option.labelTc || option.label : option.label
-const notationNote = option => route.params.language === 'tc' ? option.noteTc || option.note : option.note
-const settingsPreviewPairs = computed(() => selectedDialectOptions.value.map(option => {
-  const isIPA = option.value.toLowerCase().includes('ipa')
-  const valueItems = option.preview.trim().split(/\s+/).filter(Boolean)
-    .map(item => formatRichText(isIPA ? `[-${item}]` : `[${item}]`))
-  return {tag: option.value, label: notationLabel(option), valueItems, isIPA}
-}))
+const generalPinyinPreview = computed(() => settings.generalDialectPinyin === 'ganCommon'
+  ? '豫章：[yu5 zong1]'
+  : '豫章：[ü̉ zòng]')
+const dictionaryPinyinPreview = computed(() => settings.dictionaryPinyin === 'dictIPA'
+  ? '豫章：[-y˨˩ tsɔŋ˦˨]'
+  : generalPinyinPreview.value)
+const inputSchemePreview = computed(() => accountSettings.lacKeyboardScheme === 'yzc'
+  ? 'dën → den　cẹn → ceen'
+  : 'dën → deen　cẹn → cen')
 
-watch(settings, value => saveUserSettings({...value, dialectNotations: [...value.dialectNotations]}), {deep: true})
-
-function removeDialectNotation(value) {
-  const index = settings.dialectNotations.indexOf(value)
-  if (index < 0 || settings.dialectNotations.length === 1) return
-  settings.dialectNotations.splice(index, 1)
-}
-
-function addDialectNotation(value) {
-  if (settings.dialectNotations.includes(value)) return
-  settings.dialectNotations.push(value)
-}
-
-function startDialectDrag(value, event) {
-  draggedDialectNotation.value = value
-  event.dataTransfer.effectAllowed = 'move'
-  event.dataTransfer.setData('text/plain', value)
-}
-
-function moveDialectNotation(beforeValue) {
-  const value = draggedDialectNotation.value
-  const from = settings.dialectNotations.indexOf(value)
-  const to = settings.dialectNotations.indexOf(beforeValue)
-  if (!value || from < 0 || to < 0 || from === to) return
-  settings.dialectNotations.splice(from, 1)
-  settings.dialectNotations.splice(to, 0, value)
-}
-
-function finishDialectDrag() {
-  draggedDialectNotation.value = ''
-}
-
-function resetDialectNotations() {
-  settings.dialectNotations = [...DEFAULT_USER_SETTINGS.dialectNotations]
-}
+watch(settings, value => saveUserSettings({...value}), {deep: true})
 
 function saveLanguageStyle() {
   if (!languageChanged.value) return
@@ -123,30 +76,30 @@ async function confirmLanguageStyle() {
       <section id="display-settings" class="settings-group">
         <div class="group-header">
           <span class="group-icon"><img :src="languageIcon" alt=""></span>
-          <div><h2>语言与显示</h2></div>
+          <div><h2>{{ t('settingsPage.display') }}</h2></div>
         </div>
         <div class="setting-row setting-row--compact">
-          <div class="setting-copy"><h3>网站语言</h3></div>
+          <div class="setting-copy"><h3>{{ t('settingsPage.websiteLanguage') }}</h3></div>
           <div class="setting-control setting-control--language">
             <div class="language-choice-line">
               <div class="radio-options">
                 <label v-for="option in languageOptions" :key="option.value">
                   <input v-model="pendingLanguageStyle" type="radio" name="language-style" :value="option.value">
-                  <span>{{ option.label }}</span>
+                  <span>{{ t(`settingsPage.${option.labelKey}`) }}</span>
                 </label>
               </div>
-              <button class="save-button" type="button" :disabled="!languageChanged" @click="saveLanguageStyle">保存语言设置并刷新</button>
+              <button class="save-button" type="button" :disabled="!languageChanged" @click="saveLanguageStyle">{{ t('settingsPage.saveLanguage') }}</button>
             </div>
           </div>
         </div>
         <div id="pronunciation-settings" class="setting-row setting-row--compact">
-          <div class="setting-copy"><h3>普通话标注</h3></div>
+          <div class="setting-copy"><h3>{{ t('settingsPage.mandarinNotation') }}</h3></div>
           <div class="setting-control">
             <div class="mandarin-choice-line">
               <div class="radio-options">
                 <label v-for="option in mandarinOptions" :key="option.value">
                   <input v-model="settings.mandarinNotation" type="radio" name="mandarin-notation" :value="option.value">
-                  <span>{{ option.label }}</span>
+                  <span>{{ t(`settingsPage.${option.labelKey}`) }}</span>
                 </label>
               </div>
               <div class="mandarin-preview"><span>豫章：</span>
@@ -161,77 +114,56 @@ async function confirmLanguageStyle() {
         <section id="dialect-pinyin-settings" class="settings-group">
           <div class="group-header dialect-group-header">
             <span class="group-icon"><img :src="pinyinIcon" alt=""></span>
-            <h2>方言拼音框</h2>
-            <button class="reset-notations-button" type="button" @click="resetDialectNotations">恢复默认</button>
+            <h2>{{ t('settingsPage.dialectPinyin') }}</h2>
           </div>
-          <div class="setting-row setting-row--stacked">
-            <div class="dialect-layout">
-              <div class="dialect-selector">
-                <div class="dialect-options dialect-options--active">
-                  <div
-                    v-for="option in selectedDialectOptions"
-                    :key="option.value"
-                    class="dialect-option"
-                    :class="{dragging: draggedDialectNotation === option.value}"
-                    draggable="true"
-                    @dragstart="startDialectDrag(option.value, $event)"
-                    @dragover.prevent="moveDialectNotation(option.value)"
-                    @dragend="finishDialectDrag"
-                  >
-                    <span class="drag-handle" aria-hidden="true">⠿</span>
-                    <span class="dialect-option-copy"><strong>{{ notationLabel(option) }}</strong><span v-if="option.note" class="dialect-option-note">（{{ notationNote(option) }}）</span></span>
-                    <button class="notation-action notation-action--remove" type="button" :disabled="selectedDialectOptions.length === 1" :aria-label="`停用${notationLabel(option)}`" @click="removeDialectNotation(option.value)">−</button>
-                  </div>
-                </div>
-                <div class="dialect-disabled" :class="{'dialect-disabled--empty': !disabledDialectOptions.length}">
-                  <p>未显示</p>
-                  <div v-for="option in disabledDialectOptions" :key="option.value" class="dialect-option dialect-option--disabled">
-                    <span class="dialect-option-copy"><strong>{{ notationLabel(option) }}</strong><span v-if="option.note" class="dialect-option-note">（{{ notationNote(option) }}）</span></span>
-                    <button class="notation-action notation-action--add" type="button" :aria-label="`启用${notationLabel(option)}`" @click="addDialectNotation(option.value)">＋</button>
-                  </div>
-                </div>
+          <div class="setting-row setting-row--stacked dialect-heading"><h3>{{ t('settingsPage.nanchang') }}</h3></div>
+          <div class="setting-row setting-row--compact dialect-setting-row">
+            <div class="setting-copy"><h3>{{ t('settingsPage.generalText') }}</h3></div>
+            <div class="dialect-choice-line">
+              <div class="radio-options">
+                <label><input v-model="settings.generalDialectPinyin" type="radio" name="general-dialect-pinyin" value="standard"><span>{{ t('settingsPage.standardPinyin') }}</span></label>
+                <label><input v-model="settings.generalDialectPinyin" type="radio" name="general-dialect-pinyin" value="ganCommon"><span>{{ t('settingsPage.ganCommonPinyin') }}</span></label>
               </div>
-              <div class="pinyin-block-preview" aria-label="方言拼音框展开预览">
-                <div class="preview-popup">
-                  <PinyinResultTable :pairs="settingsPreviewPairs" appearance="preview" />
-                </div>
-              </div>
+              <div class="dialect-preview" v-html="formatRichText(generalPinyinPreview)"></div>
             </div>
           </div>
-        </section>
-
-        <section id="input-method-settings" class="settings-group">
-          <div class="group-header input-method-header">
-            <span class="group-icon"><img :src="keyboardIcon" alt=""></span>
-            <h2>输入方法</h2>
-            <button class="input-method-help" type="button" aria-label="输入方法说明" @click="inputMethodHelpVisible = true">
-              <img :src="questionIcon" alt="">
-            </button>
-          </div>
-          <div class="setting-row setting-row--stacked">
-            <div class="radio-options input-scheme-control">
-              <label>
-                <input type="radio" name="input-scheme" :checked="accountSettings.lacKeyboardScheme === 'yzc'" :disabled="!isLoggedIn() || accountSettings.loading || accountSettings.saving" @change="setLacKeyboardScheme('yzc')">
-                <span>豫章词方案</span>
-              </label>
-              <label>
-                <input type="radio" name="input-scheme" :checked="accountSettings.lacKeyboardScheme === 'gon'" :disabled="!isLoggedIn() || accountSettings.loading || accountSettings.saving" @change="setLacKeyboardScheme('gon')">
-                <span>赣语输入法方案</span>
-              </label>
+          <div class="setting-row setting-row--compact dialect-setting-row">
+            <div class="setting-copy"><h3>{{ t('settingsPage.dictionaryText') }}</h3></div>
+            <div class="dialect-choice-line">
+              <div class="radio-options">
+                <label><input v-model="settings.dictionaryPinyin" type="radio" name="dictionary-pinyin" value="selected"><span>{{ t(settings.generalDialectPinyin === 'ganCommon' ? 'settingsPage.ganCommonPinyin' : 'settingsPage.standardPinyin') }}</span></label>
+                <label><input v-model="settings.dictionaryPinyin" type="radio" name="dictionary-pinyin" value="dictIPA"><span>{{ t('settingsPage.dictionaryIPA') }}</span></label>
+              </div>
+              <div class="dialect-preview" v-html="formatRichText(dictionaryPinyinPreview)"></div>
             </div>
-            <p v-if="accountSettings.error || !isLoggedIn()" class="input-method-status">{{ accountSettings.error || '登录后可用' }}</p>
+          </div>
+          <div id="input-method-settings" class="setting-row setting-row--compact dialect-setting-row">
+            <div class="setting-copy"><h3>{{ t('settingsPage.specialInput') }}</h3></div>
+            <div class="dialect-choice-line">
+              <div class="radio-options input-scheme-control">
+                <label>
+                  <input type="radio" name="input-scheme" :checked="accountSettings.lacKeyboardScheme === 'yzc'" @change="setLacKeyboardScheme('yzc')">
+                  <span>{{ t('settingsPage.standardPinyin') }}</span>
+                </label>
+                <label>
+                  <input type="radio" name="input-scheme" :checked="accountSettings.lacKeyboardScheme === 'gon'" @change="setLacKeyboardScheme('gon')">
+                  <span>{{ t('settingsPage.ganCommonInput') }}</span>
+                </label>
+              </div>
+              <div class="dialect-preview input-scheme-preview">{{ inputSchemePreview }}</div>
+            </div>
           </div>
         </section>
 
         <section id="general-settings" class="settings-group">
           <div class="group-header">
             <span class="group-icon group-icon--amber"><img :src="calendarIcon" alt=""></span>
-            <div><h2>通用设置</h2></div>
+            <div><h2>{{ t('settingsPage.generalSettings') }}</h2></div>
           </div>
           <div class="setting-row setting-row--simple">
             <div class="setting-copy setting-copy--icon">
               <span class="row-icon"><img :src="soundIcon" alt=""></span>
-              <div><h3>操作音效</h3></div>
+              <div><h3>{{ t('settingsPage.sound') }}</h3></div>
             </div>
             <label class="switch-control">
               <input v-model="settings.soundEnabled" type="checkbox">
@@ -239,13 +171,13 @@ async function confirmLanguageStyle() {
             </label>
           </div>
           <div class="setting-row setting-row--stacked">
-            <div class="setting-copy"><h3>日历称呼</h3></div>
+            <div class="setting-copy"><h3>{{ t('settingsPage.calendarName') }}</h3></div>
             <div class="setting-control setting-control--calendar">
               <div class="control-line">
               <div class="radio-options">
                 <label v-for="option in weekdayOptions" :key="option.value">
                   <input v-model="settings.weekdayStyle" type="radio" name="weekday-style" :value="option.value">
-                  <span>{{ option.label }}</span>
+                  <span>{{ t(`settingsPage.${option.labelKey}`) }}</span>
                 </label>
               </div>
               <div class="inline-preview today-preview"><strong>{{ todayPreview }}</strong></div>
@@ -255,14 +187,13 @@ async function confirmLanguageStyle() {
         </section>
     </div>
   </main>
-  <UnifiedModal v-model="languageConfirmVisible" title="确认修改语言吗" size="small" :backdrop-blur="false">
-    <p class="language-confirm-message">对于正在编辑的内容和搜索的内容，结果可能不同，修改将在新页面生效。</p>
+  <UnifiedModal v-model="languageConfirmVisible" :title="t('settingsPage.confirmTitle')" size="small" :backdrop-blur="false">
+    <p class="language-confirm-message">{{ t('settingsPage.confirmMessage') }}</p>
     <template #footer>
-      <button class="modal-cancel-button" type="button" @click="languageConfirmVisible = false">取消</button>
-      <button class="modal-confirm-button" type="button" @click="confirmLanguageStyle">确认修改</button>
+      <button class="modal-cancel-button" type="button" @click="languageConfirmVisible = false">{{ t('settingsPage.cancel') }}</button>
+      <button class="modal-confirm-button" type="button" @click="confirmLanguageStyle">{{ t('settingsPage.confirm') }}</button>
     </template>
   </UnifiedModal>
-  <UnifiedModal v-model="inputMethodHelpVisible" title="输入方法说明" size="small" :backdrop-blur="false" />
 </template>
 
 <style scoped>
@@ -285,7 +216,17 @@ async function confirmLanguageStyle() {
 .mandarin-preview{display:flex;align-items:center;gap:4px;padding:8px 12px;border-radius:6px;background:#f6f8f6;color:#344038;white-space:nowrap}
 .mandarin-preview-pinyin{font-family:'Pinyin AG','Cambria','Cambria Math',serif}
 .mandarin-preview-zhuyin{font-family:'Zhuyin Symbols','DFKai-SB','PMingLiU','MingLiU',serif}
-.mandarin-preview{font-size:1.15rem}
+.mandarin-preview,.dialect-preview{font-size:1.1rem}
+.dialect-heading{padding-top:14px;padding-bottom:14px}
+.dialect-heading h3{margin:0;font-size:1.05rem}
+.dialect-choice-line{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;overflow-x:auto}
+.dialect-choice-line .radio-options{flex-wrap:nowrap;flex:0 0 auto}
+.dialect-choice-line .radio-options label{white-space:nowrap}
+.dialect-preview{padding:8px 12px;border-radius:6px;background:#f6f8f6;color:#344038;white-space:nowrap}
+.dialect-preview :deep(.rt-pinyin),.dialect-preview :deep(.rt-ipa-syllable),.dialect-preview :deep(.rt-ipa){font-size:1em}
+.dialect-choice-line .dialect-preview{flex:0 0 auto;margin-left:auto}
+.dialect-setting-row .setting-copy h3{white-space:nowrap}
+.input-scheme-preview{font-family:'Pinyin AG','Cambria',serif}
 .setting-row--compact{grid-template-columns:170px minmax(0,1fr);align-items:center;gap:18px;padding-top:12px;padding-bottom:12px}
 .setting-row--compact .setting-copy h3{margin:0}
 .save-button{display:block;margin:0;padding:8px 15px;border:0;border-radius:6px;color:#fff;background:#2e7245;font-size:.82rem;font-weight:600;cursor:pointer;transition:background .18s ease}

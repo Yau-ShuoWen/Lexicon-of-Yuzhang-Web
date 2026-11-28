@@ -161,7 +161,7 @@ onMounted(() => {
 <!--              @click="handleGuide"-->
 <!--          >-->
 <!--            <img-->
-<!--                src="../../assets/icons/information.svg"-->
+
 <!--                alt="guide"-->
 <!--                class="toolbar-icon-left"-->
 <!--            >-->

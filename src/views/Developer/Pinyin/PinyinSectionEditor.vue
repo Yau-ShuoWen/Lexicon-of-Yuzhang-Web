@@ -1,4 +1,6 @@
 <script setup>
+import trashIcon from '../../../assets/icons/trash.svg'
+import writingIcon from '../../../assets/书写.svg'
 import {computed, nextTick, onMounted, onUnmounted, ref, watch} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 import {request} from '../../../services/request.js'
@@ -6,7 +8,7 @@ import {showError, showSuccess} from '../../../services/ToastService.js'
 import ScAndTcText from '../../../components/Text/ScAndTcText.vue'
 import ScTcEditorLab from '../../../components/Text/ScTcEditorLab.vue'
 import RichText from '../../../components/Text/RichText.vue'
-import confirmIcon from '../../../assets/icons/LanguageAndDialect/yes.svg'
+import confirmIcon from '../../../assets/icons/check.svg'
 import cancelIcon from '../../../assets/icons/close.svg'
 import plusIcon from '../../../assets/icons/plus-white.svg'
 import {ensureNoteLabels, fromLegacy, getNoteLabelUsages, mergeMissingLegacyChildren, mergeNoteLabel, syncItemKeys} from '../../../utils/pinyinDocument.js'
@@ -1069,7 +1071,7 @@ onUnmounted(() => {
           <div class="faq-editor__content">
             <div class="faq-editor__actions">
               <button type="button" class="faq-editor__toggle" aria-label="打开问答编辑" @click="openFaq(entry)">编辑</button>
-              <button type="button" class="faq-editor__remove" :aria-label="`删除第 ${index + 1} 条问答`" title="删除问答" @click="documentData.faq.splice(index, 1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v6m4-6v6" /></svg></button>
+              <button type="button" class="faq-editor__remove" :aria-label="`删除第 ${index + 1} 条问答`" title="删除问答" @click="documentData.faq.splice(index, 1)"><img :src="trashIcon" alt="" aria-hidden="true" /></button>
             </div>
             <div v-if="openedFaqId !== entry.id" class="faq-editor__preview" role="button" tabindex="0" aria-label="打开问答编辑" @click="openFaq(entry)" @keydown.enter.prevent="openFaq(entry)" @keydown.space.prevent="openFaq(entry)">
               <div v-for="field in ['question', 'answer']" :key="field" class="faq-editor__preview-row">
@@ -1112,13 +1114,13 @@ onUnmounted(() => {
               <div v-for="child in openedItem.children" :key="child.id" class="child-list-row" :data-child-id="child.id"
                    :class="{active: openedChildId === child.id, 'sort-dragging': draggingChildId === child.id}"
                    @pointerdown="childPointerDown($event, openedItem.children, child)" @dblclick="editTitle('child', child)">
-                <svg v-if="openedChildId === child.id" class="child-edit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4.5-1 10-10a2.8 2.8 0 0 0-4-4l-10 10L4 20Z" /></svg>
+                <img v-if="openedChildId === child.id" class="child-edit-icon" :src="writingIcon" alt="" aria-hidden="true" />
                 <input v-if="editingChildTitle && openedChildId === child.id" :ref="setChildTitleInput" v-model="child.title" class="child-title-input"
                        aria-label="子项名称" @pointerdown.stop @blur="editingChildTitle = false" @keydown.enter.prevent="editingChildTitle = false">
                 <button v-else type="button" @click="selectChild(child)">
                   <strong>{{ child.title || '未填写标题' }}</strong>
                 </button>
-                <button v-if="childIsEmpty(child) && !editingChildTitle" type="button" class="item-remove child-remove" aria-label="删除空子项" title="删除空子项" @click.stop="removeChild(child)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v6m4-6v6" /></svg></button>
+                <button v-if="childIsEmpty(child) && !editingChildTitle" type="button" class="item-remove child-remove" aria-label="删除空子项" title="删除空子项" @click.stop="removeChild(child)"><img :src="trashIcon" alt="" aria-hidden="true" /></button>
               </div>
               <span v-if="!openedItem.children.length" class="empty-hint">暂无子项</span>
             </div>
@@ -1141,7 +1143,7 @@ onUnmounted(() => {
                                    @update:pair="note.value = $event" />
                   </div>
                 </div>
-                <button type="button" class="note-remove" aria-label="删除这一行解释" title="删除这一行解释" @click="openedChild.notes.splice(index, 1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v6m4-6v6" /></svg></button>
+                <button type="button" class="note-remove" aria-label="删除这一行解释" title="删除这一行解释" @click="openedChild.notes.splice(index, 1)"><img :src="trashIcon" alt="" aria-hidden="true" /></button>
               </div>
             </div>
             <div class="note-actions">
@@ -1277,7 +1279,7 @@ onUnmounted(() => {
 .faq-editor__toggle:hover { background: #edf6ef; }
 .faq-editor__remove { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: #b45d5d; cursor: pointer; }
 .faq-editor__remove:hover { background: #fff1f1; }
-.faq-editor__remove svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.faq-editor__remove img { width: 21px; height: 21px; }
 .faq-editor__field + .faq-editor__field { margin-top: 22px; padding-top: 18px; border-top: 1px solid #e5ece6; }
 .faq-editor__field h3 { margin: 0 44px 10px 0; color: #34495e; font-size: 16px; }
 .faq-editor__field :deep(.lab-editor) { box-shadow: none; }
@@ -1319,7 +1321,7 @@ onUnmounted(() => {
 .child-list-row > button:not(.item-remove) { display: grid; flex: 1; min-width: 0; gap: 2px; border: 0; background: transparent; padding: 14px 9px 8px; text-align: center; cursor: pointer; }
 .child-list-row strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 19px; line-height: 1.25; }
 .child-edit-icon { position: absolute; top: 4px; left: 5px; width: 14px; height: 14px; color: #2e7d32; pointer-events: none; }
-.child-remove svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.child-remove img { width: 13px; height: 13px; }
 .item-modal .child-title-input { width: calc(100% - 12px); margin: 0 6px; padding: 3px 5px; font-size: 18px; text-align: center; }
 .child-list-row small { color: #708077; }
 .empty-hint { color: #819187; padding: 8px 0; }
@@ -1333,7 +1335,7 @@ onUnmounted(() => {
 .note-actions .note-add { width: 68px; height: 68px; }
 .note-remove { display: grid; place-items: center; flex: 0 0 38px; height: 38px; border: 0; border-radius: 8px; background: transparent; color: #b45d5d; cursor: pointer; }
 .note-remove:hover { background: #fff1f1; }
-.note-remove svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.note-remove img { width: 21px; height: 21px; }
 .modal-footer { border-top: 1px solid #e0e9e2; margin-top: 20px; padding-top: 14px; color: #748477; font-size: 13px; }
 .label-backdrop { z-index: 1001; }
 .label-modal { width: min(640px, 100%); }

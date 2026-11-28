@@ -236,13 +236,7 @@ const routes = [
                         meta: {requiresAuth: true, requiresAdmin: true}
                     },
                     {
-                        path: 'reference-tsv',
-                        name: 'ReferenceTsvManager',
-                        component: () => import('../views/Developer/Ref/ReferenceTsvManager.vue'),
-                        meta: {requiresAuth: true, requiresAdmin: true}
-                    },
-                    {
-                        path: 'reference-tsv',
+                        path: 'import-hanzi/:tab?',
                         name: 'ReferenceTsvManager',
                         component: () => import('../views/Developer/Ref/ReferenceTsvManager.vue'),
                         meta: {requiresAuth: true, requiresAdmin: true}

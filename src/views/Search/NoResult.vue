@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import feedbackIcon from '../../assets/icons/special/feedback.svg'
+import randomIcon from '../../assets/icons/random.svg'
 
 defineProps({ showRandom: { type: Boolean, default: false } })
 
@@ -15,7 +16,7 @@ const prefix = computed(() => `/${route.params.language}/${route.params.dialect}
     <p class="dictionary-no-result__line">{{ $t('search_result.empty_line') }}</p>
     <div class="dictionary-no-result__actions">
       <router-link v-if="showRandom" class="dictionary-no-result__button" :to="`${prefix}/search?q=random`">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"/><circle cx="8" cy="8" r="1"/><circle cx="16" cy="8" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="8" cy="16" r="1"/><circle cx="16" cy="16" r="1"/></svg>
+        <img :src="randomIcon" alt="" aria-hidden="true" />
         <span>{{ $t('search_result.empty_random') }}</span>
       </router-link>
       <router-link class="dictionary-no-result__button" :to="`${prefix}/feedback`">
@@ -66,8 +67,6 @@ const prefix = computed(() => `/${route.params.language}/${route.params.dialect}
 }
 .dictionary-no-result__button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .dictionary-no-result__button svg, .dictionary-no-result__button img { width: 18px; height: 18px; flex: 0 0 auto; }
-.dictionary-no-result__button svg { fill: none; stroke: var(--color-primary-dark); stroke-width: 1.5; }
-.dictionary-no-result__button circle { fill: var(--color-primary-dark); stroke: none; }
 @media (max-width: 768px) { .dictionary-no-result--detail { padding: 22px 16px; } }
 @media (max-width: 480px) {
   .dictionary-no-result__actions { flex-direction: column; align-items: center; }

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>前端图标图鉴</title>
+  <style>
+    :root { color-scheme: light; font-family: "Microsoft YaHei", system-ui, sans-serif; color: #252525; background: #f5f5f2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { position: sticky; top: 0; z-index: 2; background: #fafaf8; border-bottom: 1px solid #dddcd6; padding: 18px max(24px, calc((100vw - 1360px)/2)); }
+    .heading { display: flex; align-items: baseline; gap: 18px; margin-bottom: 16px; }
+    h1 { font-size: 22px; font-weight: 600; margin: 0; }
+    .count, .hint { color: #72716d; font-size: 13px; }
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; }
+    input, select { font: inherit; background: white; border: 1px solid #c9c8c1; border-radius: 5px; padding: 9px 11px; color: inherit; }
+    input { min-width: 220px; flex: 1; }
+    select { min-width: 150px; }
+    main { max-width: 1408px; padding: 26px 24px 64px; margin: auto; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 10px; }
+    .group-heading { grid-column: 1 / -1; margin: 20px 0 2px; font-size: 16px; font-weight: 600; }
+    .card { min-width: 0; background: white; border: 1px solid #deddd7; border-radius: 7px; overflow: hidden; }
+    .preview { position: relative; height: 68px; display: grid; place-items: center; background: #f0f0ec; border-bottom: 1px solid #e6e5df; }
+    .preview img { display: block; width: 30px; height: 30px; object-fit: contain; }
+    .preview.large img { width: 48px; height: 48px; }
+    .preview .id { position: absolute; left: 9px; top: 8px; padding: 3px 5px; background: white; border: 1px solid #dddcd6; border-radius: 3px; }
+    .meta { padding: 8px 9px 9px; }
+    .top { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+    .id { font: 700 15px ui-monospace, Consolas, monospace; color: #1d405d; }
+    .format { font-size: 11px; color: #85837d; }
+    .name { margin: 3px 0 4px; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+    .path { font: 10px ui-monospace, Consolas, monospace; color: #787771; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .actions { display: flex; gap: 9px; margin-top: 7px; }
+    button, a { font: inherit; }
+    button { padding: 0; border: 0; background: none; color: #305d7a; cursor: pointer; font-size: 12px; }
+    a { color: #305d7a; text-decoration: none; font-size: 12px; }
+    a:hover, button:hover { text-decoration: underline; }
+    .section-title { margin: 38px 0 12px; font-size: 17px; font-weight: 600; }
+    .inline-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 10px; }
+    .empty { color: #777; }
+    .review { margin-top: 38px; padding-top: 22px; border-top: 1px solid #d9d8d2; }
+    .review h2 { margin: 0 0 12px; font-size: 17px; }
+    .review h3 { margin: 24px 0 8px; font-size: 14px; }
+    .review p, .review li { font-size: 13px; line-height: 1.7; }
+    .review ul { margin: 8px 0; padding-left: 20px; }
+    .review code { font: 12px ui-monospace, Consolas, monospace; color: #244c67; }
+    .legacy-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 5px 12px; margin-top: 12px; }
+    .legacy-list span { font: 12px ui-monospace, Consolas, monospace; }
+    .direction-refs { display: flex; flex-wrap: wrap; gap: 10px; }
+    .direction-refs a { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: white; border: 1px solid #deddd7; border-radius: 5px; }
+    .direction-refs img { width: 24px; height: 24px; }
+    footer { margin-top: 32px; color: #72716d; font-size: 12px; line-height: 1.8; }
+    @media (max-width: 600px) { header { padding: 16px; } main { padding: 18px 16px 48px; } .grid, .inline-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } .heading { display: block; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="heading"><h1>前端图标图鉴</h1><span class="count" id="count"></span></div>
+    <div class="controls"><input id="search" type="search" placeholder="搜索编号、名称或路径" aria-label="搜索图标"><select id="category" aria-label="按类别筛选"><option value="">全部类别</option></select></div>
+  </header>
+  <main>
+    <div class="grid" id="grid"></div>
+    <p class="empty" id="empty" hidden>没有符合条件的图标。</p>
+    <h2 class="section-title">Vue 内嵌 SVG</h2>
+    <p class="hint">预览是从组件提取的独立快照。部分图形在页面中随数据或条件变化。</p>
+    <div class="inline-list" id="inline"></div>
+    <section class="review">
+      <h2>本轮整理</h2>
+      <p><code>V003、V004 → I041</code>；<code>I045 → I049</code>。<code>V002、V005、V006、V007、V008</code> 已转为正式文件 <code>I085–I089</code>。</p>
+      <p><code>V009</code> 的装饰波浪已从页面移除；<code>V001、V011</code> 是运行时连线，页面保留，但不纳入图鉴管理。</p>
+    </section>
+    <section class="review">
+      <h2>合并记录</h2>
+      <p>以下使用重排前的旧编号。对应到当前编号请查下方对照表。</p>
+      <ul>
+        <li>本轮：<code>V016 → I061</code>；<code>V024 → I060</code>；<code>I038 → I057</code>；<code>I050 → I090</code>。</li>
+        <li>停用：<code>I027、I029、I059、I079、I080</code>。对应文件已清理，编号不再分配。</li>
+        <li>方向：<code>V010、V014、V021 → I074</code>；<code>V015 → I075</code>；<code>V017–V020 → I076</code>。向上图标 <code>I077</code> 保留供使用。</li>
+        <li>勾选：<code>V004、V006、V011 → I090</code>。以 V011 的图形制作正式文件。</li>
+        <li>编辑：<code>V022、V023、V025、V033 → I001</code>。</li>
+        <li>垃圾桶：<code>V009、V028、V030、V032、V034、V036 → I091</code>。使用提供的 SVG。</li>
+      </ul>
+      <h3>重排前仍相似的图标（旧编号）</h3>
+      <ul>
+        <li>拖动排序：<code>V027、V031、V035</code> 图形重复。</li>
+        <li>机翻待检查：<code>V003、V005</code> 图形相同。</li>
+        <li>日历书本：<code>I015、I016</code> 是同一图形的灰色与常规状态。</li>
+        <li>关闭：<code>I018、I019</code> 是同一功能的禁用与常规状态。</li>
+      </ul>
+    </section>
+    <section class="review">
+      <h2>旧编号对照</h2>
+      <p>上一版截图输入“上轮 V005”；更早的截图输入“旧 I074”。不加前缀时按当前编号搜索。</p>
+      <details><summary>查看全部编号对照</summary><div class="legacy-list" id="legacy-list"></div></details>
+    </section>
+    <footer>编号保持不变，新增图标从末尾续号。文件名建议采用小写英文 kebab-case，状态变体使用 active、disabled、white 等后缀；改名时同步更新引用。</footer>
+  </main>
+  <script id="catalog-data" type="application/json">{"inline":[{"path":"src/views/Developer/Hanzi/HanziSortable.vue","line":157,"id":"V010","preview":"doc/inline-svg/v010.svg","dynamic":false,"previousId":"V027"},{"path":"src/views/Developer/Pinyin/PinyinSectionEditor.vue","line":1070,"id":"V012","preview":"doc/inline-svg/v012.svg","dynamic":false,"previousId":"V031"},{"path":"src/views/Developer/Pinyin/PinyinSectionEditor.vue","line":1134,"id":"V013","preview":"doc/inline-svg/v013.svg","dynamic":false,"previousId":"V035"}],"icons":[{"id":"I001","format":"SVG","category":"方向与跳转","name":"方向与跳转 / to down","path":"src/assets/icons/to-down.svg","previousId":"I074"},{"id":"I002","format":"SVG","category":"方向与跳转","name":"方向与跳转 / to left","path":"src/assets/icons/to-left.svg","previousId":"I075"},{"id":"I003","format":"SVG","category":"方向与跳转","name":"方向与跳转 / to right","path":"src/assets/icons/to-right.svg","previousId":"I076"},{"id":"I004","format":"SVG","category":"方向与跳转","name":"方向与跳转 / to up","path":"src/assets/icons/to-up.svg","previousId":"I077"},{"id":"I005","format":"SVG","category":"方向与跳转","name":"方向与跳转 / down","path":"src/assets/icons/LanguageAndDialect/down.svg","previousId":"I042"},{"id":"I006","format":"SVG","category":"方向与跳转","name":"方向与跳转 / import arrow down","path":"src/assets/icons/import-arrow-down.svg","previousId":"I031"},{"id":"I007","format":"SVG","category":"方向与跳转","name":"方向与跳转 / import arrow up","path":"src/assets/icons/import-arrow-up.svg","previousId":"I032"},{"id":"I008","format":"SVG","category":"方向与跳转","name":"方向与跳转 / transfer dialect","path":"src/assets/icons/LanguageAndDialect/transfer_dialect.svg","previousId":"I048"},{"id":"I009","format":"SVG","category":"方向与跳转","name":"方向与跳转 / transfer sc tc","path":"src/assets/icons/LanguageAndDialect/transfer_sc_tc.svg","previousId":"I049"},{"id":"I010","format":"SVG","category":"方向与跳转","name":"方向与跳转 / 外链","path":"src/assets/icons/外链.svg","previousId":"I002"},{"id":"I011","format":"SVG","category":"方向与跳转","name":"方向与跳转 / exit dictionary","path":"src/assets/icons/exit-dictionary.svg","previousId":"I023"},{"id":"I012","format":"SVG","category":"编辑与管理","name":"编辑与管理 / 书写","path":"src/assets/书写.svg","previousId":"I001"},{"id":"I013","path":"src/assets/icons/check.svg","name":"编辑与管理 / check","category":"编辑与管理","format":"SVG","previousId":"I090"},{"id":"I014","path":"src/assets/icons/trash.svg","name":"编辑与管理 / trash","category":"编辑与管理","format":"SVG","previousId":"I091"},{"id":"I015","format":"SVG","category":"编辑与管理","name":"编辑与管理 / close disabled","path":"src/assets/icons/close-disabled.svg","previousId":"I018"},{"id":"I016","format":"SVG","category":"编辑与管理","name":"编辑与管理 / close","path":"src/assets/icons/close.svg","previousId":"I019"},{"id":"I017","format":"SVG","category":"编辑与管理","name":"编辑与管理 / copy","path":"src/assets/icons/copy.svg","previousId":"I020"},{"id":"I018","format":"SVG","category":"编辑与管理","name":"编辑与管理 / download","path":"src/assets/icons/download.svg","previousId":"I022"},{"id":"I019","format":"SVG","category":"编辑与管理","name":"编辑与管理 / plus white","path":"src/assets/icons/plus-white.svg","previousId":"I058"},{"id":"I020","format":"SVG","category":"编辑与管理","name":"编辑与管理 / save","path":"src/assets/icons/save.svg","previousId":"I062"},{"id":"I021","format":"SVG","category":"编辑与管理","name":"编辑与管理 / group","path":"src/assets/icons/group.svg","previousId":"I028"},{"id":"I022","format":"SVG","category":"编辑与管理","name":"编辑与管理 / ungroup","path":"src/assets/icons/ungroup.svg","previousId":"I078"},{"id":"I023","format":"SVG","category":"编辑与管理","name":"编辑与管理 / import bind","path":"src/assets/icons/import-bind.svg","previousId":"I033"},{"id":"I024","format":"SVG","category":"编辑与管理","name":"编辑与管理 / import sort","path":"src/assets/icons/import-sort.svg","previousId":"I035"},{"id":"I025","format":"SVG","category":"编辑与管理","name":"编辑与管理 / import table","path":"src/assets/icons/import-table.svg","previousId":"I036"},{"id":"I026","format":"SVG","category":"编辑与管理","name":"编辑与管理 / import filter","path":"src/assets/icons/import-filter.svg","previousId":"I034"},{"id":"I027","format":"SVG","category":"编辑与管理","name":"编辑与管理 / import upload","path":"src/assets/icons/import-upload.svg","previousId":"I037"},{"id":"I028","format":"SVG","category":"编辑与管理","name":"编辑与管理 / move","path":"src/assets/icons/move.svg","previousId":"I052"},{"id":"I029","format":"SVG","category":"编辑与管理","name":"编辑与管理 / random","path":"src/assets/icons/random.svg","previousId":"I060"},{"id":"I030","format":"SVG","category":"编辑与管理","name":"编辑与管理 / refresh","path":"src/assets/icons/refresh.svg","previousId":"I061"},{"id":"I031","format":"SVG","category":"编辑与管理","name":"编辑与管理 / zoom in","path":"src/assets/icons/zoom-in.svg","previousId":"I081"},{"id":"I032","format":"SVG","category":"编辑与管理","name":"编辑与管理 / zoom out","path":"src/assets/icons/zoom-out.svg","previousId":"I082"},{"id":"I086","path":"src/assets/icons/sync.svg","name":"编辑与管理 / sync","category":"编辑与管理","format":"SVG"},{"id":"I087","path":"src/assets/icons/restore.svg","name":"编辑与管理 / restore","category":"编辑与管理","format":"SVG"},{"id":"I033","format":"SVG","category":"查看与工具","name":"查看与工具 / audio","path":"src/assets/icons/audio.svg","previousId":"I005"},{"id":"I034","format":"SVG","category":"查看与工具","name":"查看与工具 / developer","path":"src/assets/icons/developer.svg","previousId":"I021"},{"id":"I035","format":"SVG","category":"查看与工具","name":"查看与工具 / eye closed","path":"src/assets/icons/eye-closed.svg","previousId":"I024"},{"id":"I036","format":"SVG","category":"查看与工具","name":"查看与工具 / eye open","path":"src/assets/icons/eye-open.svg","previousId":"I025"},{"id":"I037","format":"SVG","category":"查看与工具","name":"查看与工具 / git branch","path":"src/assets/icons/git-branch.svg","previousId":"I026"},{"id":"I038","format":"SVG","category":"查看与工具","name":"查看与工具 / nav study","path":"src/assets/icons/nav-study.svg","previousId":"I053"},{"id":"I039","format":"SVG","category":"查看与工具","name":"查看与工具 / search","path":"src/assets/icons/search.svg","previousId":"I063"},{"id":"I085","path":"src/assets/icons/project-book.svg","name":"查看与工具 / project book","category":"查看与工具","format":"SVG"},{"id":"I088","path":"src/assets/icons/menu.svg","name":"查看与工具 / menu","category":"查看与工具","format":"SVG"},{"id":"I040","format":"SVG","category":"状态与提示","name":"状态与提示 / about","path":"src/assets/icons/about.svg","previousId":"I004"},{"id":"I041","format":"SVG","category":"状态与提示","name":"状态与提示 / question","path":"src/assets/icons/pinyin/question.svg","previousId":"I057"},{"id":"I042","format":"SVG","category":"状态与提示","name":"状态与提示 / book","path":"src/assets/icons/special/book.svg","previousId":"I068"},{"id":"I043","format":"SVG","category":"状态与提示","name":"状态与提示 / feedback","path":"src/assets/icons/special/feedback.svg","previousId":"I069"},{"id":"I044","format":"SVG","category":"状态与提示","name":"状态与提示 / half right","path":"src/assets/icons/special/half-right.svg","previousId":"I070"},{"id":"I046","format":"SVG","category":"状态与提示","name":"状态与提示 / none","path":"src/assets/icons/special/none.svg","previousId":"I072"},{"id":"I047","format":"SVG","category":"状态与提示","name":"状态与提示 / true","path":"src/assets/icons/special/true.svg","previousId":"I073"},{"id":"I048","format":"SVG","category":"引述标签","name":"引述标签 / 代码","path":"src/assets/icons/blockquoteTag/代码.svg","previousId":"I006"},{"id":"I049","format":"SVG","category":"引述标签","name":"引述标签 / 观点","path":"src/assets/icons/blockquoteTag/观点.svg","previousId":"I007"},{"id":"I050","format":"SVG","category":"引述标签","name":"引述标签 / 医疗","path":"src/assets/icons/blockquoteTag/医疗.svg","previousId":"I008"},{"id":"I051","format":"SVG","category":"引述标签","name":"引述标签 / 朋友圈","path":"src/assets/icons/blockquoteTag/朋友圈.svg","previousId":"I009"},{"id":"I052","format":"SVG","category":"引述标签","name":"引述标签 / 补充","path":"src/assets/icons/blockquoteTag/补充.svg","previousId":"I010"},{"id":"I053","format":"SVG","category":"引述标签","name":"引述标签 / 便签","path":"src/assets/icons/blockquoteTag/便签.svg","previousId":"I011"},{"id":"I054","format":"SVG","category":"引述标签","name":"引述标签 / 聊天","path":"src/assets/icons/blockquoteTag/聊天.svg","previousId":"I012"},{"id":"I055","format":"SVG","category":"引述标签","name":"引述标签 / 警告","path":"src/assets/icons/blockquoteTag/警告.svg","previousId":"I013"},{"id":"I056","format":"SVG","category":"引述标签","name":"引述标签 / ChatGPT","path":"src/assets/icons/blockquoteTag/ChatGPT.svg","previousId":"I014"},{"id":"I057","format":"SVG","category":"学习与拼音","name":"学习与拼音 / 字母","path":"src/assets/icons/字母.svg","previousId":"I003"},{"id":"I058","format":"SVG","category":"学习与拼音","name":"学习与拼音 / book gray","path":"src/assets/icons/calendar/book-gray.svg","previousId":"I015"},{"id":"I059","format":"SVG","category":"学习与拼音","name":"学习与拼音 / book","path":"src/assets/icons/calendar/book.svg","previousId":"I016"},{"id":"I060","format":"SVG","category":"学习与拼音","name":"学习与拼音 / bookmark","path":"src/assets/icons/calendar/bookmark.svg","previousId":"I017"},{"id":"I061","format":"SVG","category":"学习与拼音","name":"学习与拼音 / ipa","path":"src/assets/icons/pinyin/ipa.svg","previousId":"I054"},{"id":"I062","format":"SVG","category":"学习与拼音","name":"学习与拼音 / keyboard","path":"src/assets/icons/pinyin/keyboard.svg","previousId":"I055"},{"id":"I063","format":"SVG","category":"学习与拼音","name":"学习与拼音 / mandarin","path":"src/assets/icons/pinyin/mandarin.svg","previousId":"I056"},{"id":"I089","path":"src/assets/icons/archive-calendar.svg","name":"学习与拼音 / archive calendar","category":"学习与拼音","format":"SVG"},{"id":"I064","format":"PNG","category":"语言与方言","name":"语言与方言 / ced mipmap","path":"src/assets/icons/LanguageAndDialect/ced_mipmap.png","previousId":"I039"},{"id":"I065","format":"PNG","category":"语言与方言","name":"语言与方言 / cendu rc","path":"src/assets/icons/LanguageAndDialect/cendu_rc.png","previousId":"I040"},{"id":"I066","format":"PNG","category":"语言与方言","name":"语言与方言 / chengdulogo","path":"src/assets/icons/LanguageAndDialect/chengdulogo.png","previousId":"I041"},{"id":"I067","format":"PNG","category":"语言与方言","name":"语言与方言 / lac mipmap","path":"src/assets/icons/LanguageAndDialect/lac_mipmap.png","previousId":"I043"},{"id":"I068","format":"PNG","category":"语言与方言","name":"语言与方言 / lancong rc","path":"src/assets/icons/LanguageAndDialect/lancong_rc.png","previousId":"I044"},{"id":"I069","format":"PNG","category":"语言与方言","name":"语言与方言 / nam","path":"src/assets/icons/LanguageAndDialect/nam.png","previousId":"I045"},{"id":"I070","format":"SVG","category":"语言与方言","name":"语言与方言 / sc","path":"src/assets/icons/LanguageAndDialect/sc.svg","previousId":"I046"},{"id":"I071","format":"SVG","category":"语言与方言","name":"语言与方言 / tc","path":"src/assets/icons/LanguageAndDialect/tc.svg","previousId":"I047"},{"id":"I072","format":"SVG","category":"设置","name":"设置 / mode","path":"src/assets/icons/mode.svg","previousId":"I051"},{"id":"I073","format":"SVG","category":"设置","name":"设置 / set","path":"src/assets/icons/set.svg","previousId":"I064"},{"id":"I074","format":"SVG","category":"设置","name":"设置 / list","path":"src/assets/icons/settings/list.svg","previousId":"I065"},{"id":"I075","format":"SVG","category":"设置","name":"设置 / pinyin","path":"src/assets/icons/settings/pinyin.svg","previousId":"I066"},{"id":"I076","format":"SVG","category":"设置","name":"设置 / zhuyin","path":"src/assets/icons/settings/zhuyin.svg","previousId":"I067"},{"id":"I077","format":"SVG","category":"品牌与其他","name":"品牌与其他 / icp","path":"src/assets/icons/icp.svg","previousId":"I030"},{"id":"I078","format":"PNG","category":"品牌与其他","name":"品牌与其他 / create","path":"src/assets/images/create.png","previousId":"I083"},{"id":"I079","format":"SVG","category":"品牌与其他","name":"品牌与其他 / yuzhangci icon","path":"src/assets/images/logov1/yuzhangci-icon.svg","previousId":"I084"},{"id":"I080","format":"SVG","category":"品牌与其他","name":"品牌与其他 / yuzhangci","path":"src/assets/images/logov1/yuzhangci.svg","previousId":"I085"},{"id":"I081","format":"SVG","category":"品牌与其他","name":"品牌与其他 / yuzhangci2 original","path":"src/assets/images/logov2/yuzhangci2-original.svg","previousId":"I086"},{"id":"I082","format":"PNG","category":"品牌与其他","name":"品牌与其他 / yuzhangci2 rounded","path":"src/assets/images/logov2/yuzhangci2-rounded.png","previousId":"I087"},{"id":"I083","format":"SVG","category":"品牌与其他","name":"品牌与其他 / yuzhangci2 transparent","path":"src/assets/images/logov2/yuzhangci2-transparent.svg","previousId":"I088"},{"id":"I084","format":"SVG","category":"品牌与其他","name":"品牌与其他 / yuzhangci2 white","path":"src/assets/images/logov2/yuzhangci2-white.svg","previousId":"I089"}],"merged":{"V004":"I013","V006":"I013","V011":"I013","V009":"I014","V028":"I014","V030":"I014","V032":"I014","V034":"I014","V036":"I014","V022":"I012","V023":"I012","V025":"I012","V033":"I012","V010":"I001","V014":"I001","V021":"I001","V015":"I002","V017":"I003","V018":"I003","V019":"I003","V020":"I003","V016":"I030","V024":"I029","I038":"I041","I050":"I013","V003":"I041","I045":"I049","V007":"I088","V002":"I085","V008":"I089","V005":"I086"},"retired":["I027","I029","I059","I079","I080"],"previousIds":{"I074":"I001","I075":"I002","I076":"I003","I077":"I004","I042":"I005","I031":"I006","I032":"I007","I048":"I008","I049":"I009","I002":"I010","I023":"I011","I001":"I012","I090":"I013","I091":"I014","I018":"I015","I019":"I016","I020":"I017","I022":"I018","I058":"I019","I062":"I020","I028":"I021","I078":"I022","I033":"I023","I035":"I024","I036":"I025","I034":"I026","I037":"I027","I052":"I028","I060":"I029","I061":"I030","I081":"I031","I082":"I032","I005":"I033","I021":"I034","I024":"I035","I025":"I036","I026":"I037","I053":"I038","I063":"I039","I004":"I040","I057":"I041","I068":"I042","I069":"I043","I070":"I044","I071":"I049","I072":"I046","I073":"I047","I006":"I048","I007":"I049","I008":"I050","I009":"I051","I010":"I052","I011":"I053","I012":"I054","I013":"I055","I014":"I056","I003":"I057","I015":"I058","I016":"I059","I017":"I060","I054":"I061","I055":"I062","I056":"I063","I039":"I064","I040":"I065","I041":"I066","I043":"I067","I044":"I068","I045":"I069","I046":"I070","I047":"I071","I051":"I072","I064":"I073","I065":"I074","I066":"I075","I067":"I076","I030":"I077","I083":"I078","I084":"I079","I085":"I080","I086":"I081","I087":"I082","I088":"I083","I089":"I084","V002":"I085","V003":"I041","V005":"I041","V007":"I086","V008":"I087","V012":"I088","V013":"I089","V027":"V010","V031":"V012","V035":"V013"},"unmanaged":["V001","V011"],"removed":["V009"],"latestMerged":{"V006":"I087","V005":"I086","V003":"I041","V008":"I089","V002":"I085","V004":"I041","V007":"I088","I045":"I049"}}</script>
+  <script>
+    const { icons, inline, merged, latestMerged, previousIds, retired, unmanaged, removed } = JSON.parse(document.getElementById('catalog-data').textContent);
+    const search = document.getElementById('search');
+    const category = document.getElementById('category');
+    const grid = document.getElementById('grid');
+    const inlineList = document.getElementById('inline');
+    const element = (tag, className, text) => { const el = document.createElement(tag); el.className = className; if (text !== undefined) el.textContent = text; return el; };
+    document.getElementById('legacy-list').replaceChildren(
+      ...Object.entries(latestMerged).map(([oldId, newId]) => element('span', '', `上轮 ${oldId} → ${newId}`)),
+      ...unmanaged.map(oldId => element('span', '', `上轮 ${oldId} 不管理`)),
+      ...removed.map(oldId => element('span', '', `上轮 ${oldId} 已删除`)),
+      ...Object.entries(previousIds).map(([oldId, newId]) => element('span', '', `旧 ${oldId} → ${newId}`)),
+      ...Object.entries(merged).filter(([oldId]) => !(oldId in previousIds)).map(([oldId, newId]) => element('span', '', `${oldId} → ${newId}（合并）`)),
+      ...retired.map(oldId => element('span', '', `${oldId} 已停用`)),
+    );
+    for (const name of new Set(icons.map(item => item.category))) {
+      const option = element('option', '', name); option.value = name; category.append(option);
+    }
+    function render() {
+      const query = search.value.trim().toLocaleLowerCase();
+      const prior = query.match(/^(上轮|旧)\s*([iv]\d{3})$/i);
+      const oldQuery = prior?.[2]?.toUpperCase();
+      const target = prior?.[1] === '上轮' ? latestMerged[oldQuery] : (previousIds[oldQuery] ?? merged[oldQuery]);
+      const shown = icons.filter(item => (!category.value || item.category === category.value) && (!query || (oldQuery ? target === item.id : `${item.id} ${item.name} ${item.path}`.toLocaleLowerCase().includes(query))));
+      let lastCategory = '';
+      grid.replaceChildren(...shown.flatMap(item => {
+        const heading = item.category !== lastCategory ? element('h2', 'group-heading', item.category) : null;
+        lastCategory = item.category;
+        const card = element('article', 'card');
+        const preview = element('div', 'preview' + (item.category.startsWith('品牌') ? ' large' : ''));
+        const image = element('img', ''); image.src = '../' + item.path; image.alt = item.name; image.loading = 'lazy'; preview.append(image, element('span', 'id', item.id));
+        const meta = element('div', 'meta'); const top = element('div', 'top');
+        top.append(element('span', 'format', item.format));
+        meta.append(top, element('div', 'name', item.name), element('div', 'path', item.path));
+        const actions = element('div', 'actions'); const copy = element('button', '', '复制编号'); copy.type = 'button';
+        copy.onclick = async () => { try { await navigator.clipboard.writeText(item.id); copy.textContent = '已复制'; setTimeout(() => copy.textContent = '复制编号', 1500); } catch { copy.textContent = item.id; } };
+        const open = element('a', '', '查看文件'); open.href = '../' + item.path; open.target = '_blank';
+        actions.append(copy, open); meta.append(actions); card.append(preview, meta); return heading ? [heading, card] : [card];
+      }));
+      document.getElementById('empty').hidden = shown.length > 0;
+      document.getElementById('count').textContent = `${shown.length} / ${icons.length} 个图片图标 · ${inline.length} 处内嵌 SVG`;
+      inlineList.replaceChildren(...inline.filter(item => !query || (oldQuery ? target === item.id : `${item.id} ${item.name ?? ''} ${item.path}`.toLocaleLowerCase().includes(query))).map(item => {
+        const row = element('article', 'card inline-item');
+        const preview = element('div', 'preview');
+        const image = element('img', ''); image.src = '../' + item.preview; image.alt = item.id; image.loading = 'lazy'; preview.append(image);
+        preview.append(element('span', 'id', item.id));
+        const meta = element('div', 'meta'); const top = element('div', 'top'); top.append(element('span', 'format', item.dynamic ? '动态' : 'SVG'));
+        meta.append(top, element('div', 'name', item.name ?? item.path.split('/').at(-1).replace('.vue', '')), element('div', 'path', `${item.path}:${item.line}`));
+        const actions = element('div', 'actions'); const source = element('a', '', '查看源码'); source.href = `../${item.path}#L${item.line}`;
+        const file = element('a', '', '查看快照'); file.href = '../' + item.preview; file.target = '_blank';
+        actions.append(source, file); meta.append(actions); row.append(preview, meta); return row;
+      }));
+    }
+    search.addEventListener('input', render); category.addEventListener('change', render); render();
+  </script>
+</body>
+</html>

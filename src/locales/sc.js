@@ -212,11 +212,12 @@ export default {
         next_panel: "下一个界面",
         input_guide: "输入法说明",
         transfer_title: "拼音转换",
+        transfer_result_title: "转换结果",
         load_failed: "加载拼音表失败",
         faq_detail_question: "怎样查看某个拼音的详细信息？",
-        faq_detail_answer: "在拼音表中点击方格，即可查看该拼音的详细信息。灰色方格不可点击。",
+        faq_detail_answer: "在拼音表中点击有多个子项的方格，即可在方格附近查看子项。灰色方格不可点击。",
         faq_transfer_question: "怎样使用拼音转换？",
-        faq_transfer_answer: "切换到“{dialect}输入法”，在拼音转换框中输入拼音，结果会自动显示在下方。",
+        faq_transfer_answer: "切换到“拼音转换”，输入拼音后，结果会自动显示在下方。",
         faq_tone_question: "声调符号标在哪里？",
         faq_tone_answer: "有 a、o、e 时标在最后一个上；否则有 i、u、ü 时标在第一个上。只有 m、n、ng 时，分别标在 m、n、n 上。",
         detail_title: "拼音详情",
@@ -484,6 +485,17 @@ export default {
             lower_confirm_title: '确认降低公开范围', lower_confirm: '{labels}将在确认提交后保存为 null，当前内容会被清除。确定继续吗？', clear_submit: '确认提交并清除', return_edit: '返回修改',
             empty_public_title: '公开版本为空', empty_public: '{labels}为空，确定仍然提交吗？', submit_anyway: '仍然提交',
         },
+    },
+    settingsPage: {
+        title: '设置', brand: '豫章词', display: '语言与显示', websiteLanguage: '网站语言', saveLanguage: '保存语言设置并刷新',
+        simplifiedChinese: '简体中文', traditionalChinese: '繁体中文',
+        mandarinNotation: '普通话标注', pinyin: '拼音', zhuyin: '注音', parallel: '并列',
+        dialectPinyin: '方言拼音', nanchang: '南昌话', generalText: '一般文本', dictionaryText: '辞书文本',
+        standardPinyin: '词典式拼音', ganCommonPinyin: '赣语通用拼音', dictionaryIPA: '辞书对应国际音标',
+        specialInput: 'ë、ẹ 的输入', ganCommonInput: '赣语通用输入法',
+        generalSettings: '通用设置', sound: '操作音效', calendarName: '日历称呼', weekday: '星期', youbi: '曜日',
+        confirmTitle: '确认修改语言吗', confirmMessage: '对于正在编辑的内容和搜索的内容，结果可能不同，修改将在新页面生效。',
+        cancel: '取消', confirm: '确认修改'
     },
     personal: {
         about: {

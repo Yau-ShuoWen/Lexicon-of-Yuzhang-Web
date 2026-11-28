@@ -65,7 +65,7 @@
 }
 
 .rt-pinyin {
-    font-family: 'Pinyin AG', 'Cambria', 'Cambria Math', 'Charis SIL', serif;
+    font-family: 'Zhuyin Symbols', 'Pinyin AG', 'Cambria', 'Cambria Math', 'Charis SIL', serif;
     font-size: 1.15em;
     word-break: normal;
     overflow-wrap: normal;
@@ -183,7 +183,7 @@
     line-height: inherit;
 
     font-size: 1em;
-    font-family: 'Pinyin AG', 'Cambria', 'Cambria Math', 'Charis SIL', serif;
+    font-family: 'Zhuyin Symbols', 'Pinyin AG', 'Cambria', 'Cambria Math', 'Charis SIL', serif;
 
     color: #1E5721;
     background: transparent;

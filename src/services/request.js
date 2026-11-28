@@ -1,4 +1,5 @@
 import { recordDiagnostic, safeRequestPath } from './apiDiagnostics.js'
+import { getLocalLacKeyboardScheme } from '../utils/lacKeyboardScheme.js'
 
 export const HTTP_CODE = {
     NOT_FOUND: 404,
@@ -24,6 +25,10 @@ function prepareOptions(options) {
 
     if (token && !headers.has('X-Auth-Token')) {
         headers.set('X-Auth-Token', token)
+    }
+
+    if (!headers.has('X-Lac-Keyboard-Scheme')) {
+        headers.set('X-Lac-Keyboard-Scheme', getLocalLacKeyboardScheme())
     }
 
     return {...options, headers}

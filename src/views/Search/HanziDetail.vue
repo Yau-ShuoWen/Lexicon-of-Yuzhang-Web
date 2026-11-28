@@ -354,7 +354,7 @@ watch(() => route.params.query, fetchHanzi, {immediate: true})
   min-width: 118px;
   height: 28px;
   color: #344038;
-  font-family: 'Cambria', 'Charis SIL', serif;
+  font-family: 'Zhuyin Symbols', 'Cambria', 'Charis SIL', serif;
   font-size: 1rem;
   font-weight: 700;
   line-height: 28px;

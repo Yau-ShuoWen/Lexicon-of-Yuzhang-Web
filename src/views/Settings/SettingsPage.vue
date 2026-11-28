@@ -11,7 +11,6 @@ import { getLanguageFromPath } from '../../utils/languageSwitcher.js'
 import PinyinResultTable from '../../components/Text/PinyinResultTable.vue'
 import UnifiedModal from '../../components/Window/UnifiedModal.vue'
 import languageIcon from '../../assets/icons/LanguageAndDialect/transfer_sc_tc.svg'
-import pronunciationIcon from '../../assets/icons/mode.svg'
 import soundIcon from '../../assets/icons/audio.svg'
 import calendarIcon from '../../assets/icons/calendar/book.svg'
 import pinyinIcon from '../../assets/icons/settings/pinyin.svg'
@@ -29,13 +28,13 @@ const draggedDialectNotation = ref('')
 useHead({title: '设置｜豫章词'})
 
 const languageOptions = [
-  {value: 'sc', label: '简体中文', preview: '方言是我们听得见的历史'},
-  {value: 'tc', label: '繁體中文', preview: '方言是我們聽得見的歷史'}
+  {value: 'sc', label: '简体中文'},
+  {value: 'tc', label: '繁體中文'}
 ]
 const mandarinOptions = [
-  {value: 'pinyin', label: '拼音', preview: 'yù zhāng'},
-  {value: 'zhuyin', label: '注音', preview: 'ㄩˋ ㄓㄤ'},
-  {value: 'parallel', label: '并列', preview: 'yù zhāng / ㄩˋ ㄓㄤ'}
+  {value: 'pinyin', label: '拼音'},
+  {value: 'zhuyin', label: '注音'},
+  {value: 'parallel', label: '并列'}
 ]
 const dialectOptions = PINYIN_NOTATIONS
 const weekdayOptions = [
@@ -43,8 +42,6 @@ const weekdayOptions = [
   {value: 'youbi', label: '曜日', preview: ['月曜日', '火曜日', '水曜日', '木曜日', '金曜日', '土曜日', '日曜日']}
 ]
 
-const currentLanguage = computed(() => languageOptions.find(item => item.value === pendingLanguageStyle.value))
-const currentMandarin = computed(() => mandarinOptions.find(item => item.value === settings.mandarinNotation))
 const languageChanged = computed(() => pendingLanguageStyle.value !== currentLanguageInRoute())
 const todayIndex = (new Date().getDay() + 6) % 7
 const todayPreview = computed(() => weekdayOptions.find(item => item.value === settings.weekdayStyle).preview[todayIndex])
@@ -114,7 +111,7 @@ async function confirmLanguageStyle() {
   await nextTick()
   localStorage.setItem('user-language', language)
   window.location.assign(router.resolve({
-    name: 'Home',
+    name: 'Settings',
     params: {language, dialect: route.params.dialect || 'lac'}
   }).href)
 }
@@ -128,42 +125,39 @@ async function confirmLanguageStyle() {
           <span class="group-icon"><img :src="languageIcon" alt=""></span>
           <div><h2>语言与显示</h2></div>
         </div>
-        <div class="setting-row setting-row--stacked">
+        <div class="setting-row setting-row--compact">
+          <div class="setting-copy"><h3>网站语言</h3></div>
           <div class="setting-control setting-control--language">
-            <div class="control-line">
+            <div class="language-choice-line">
               <div class="radio-options">
                 <label v-for="option in languageOptions" :key="option.value">
                   <input v-model="pendingLanguageStyle" type="radio" name="language-style" :value="option.value">
                   <span>{{ option.label }}</span>
                 </label>
               </div>
-              <div class="inline-preview"><strong>{{ currentLanguage.preview }}</strong></div>
+              <button class="save-button" type="button" :disabled="!languageChanged" @click="saveLanguageStyle">保存语言设置并刷新</button>
             </div>
-            <button class="save-button" type="button" :disabled="!languageChanged" @click="saveLanguageStyle">保存语言设置</button>
           </div>
         </div>
-      </section>
-
-        <section id="pronunciation-settings" class="settings-group">
-          <div class="group-header">
-            <span class="group-icon group-icon--blue"><img :src="pronunciationIcon" alt=""></span>
-            <div><h2>读音标注</h2></div>
-          </div>
-          <div class="setting-row setting-row--stacked">
-            <div class="setting-copy"><h3>普通话标注</h3></div>
-            <div class="setting-control">
-              <div class="control-line">
+        <div id="pronunciation-settings" class="setting-row setting-row--compact">
+          <div class="setting-copy"><h3>普通话标注</h3></div>
+          <div class="setting-control">
+            <div class="mandarin-choice-line">
               <div class="radio-options">
                 <label v-for="option in mandarinOptions" :key="option.value">
                   <input v-model="settings.mandarinNotation" type="radio" name="mandarin-notation" :value="option.value">
                   <span>{{ option.label }}</span>
                 </label>
               </div>
-              <div class="inline-preview"><strong class="phonetic">{{ currentMandarin.preview }}</strong></div>
+              <div class="mandarin-preview"><span>豫章：</span>
+                <span v-if="settings.mandarinNotation !== 'zhuyin'" class="mandarin-preview-pinyin">yù zhāng</span>
+                <span v-if="settings.mandarinNotation === 'parallel'" aria-hidden="true">/</span>
+                <span v-if="settings.mandarinNotation !== 'pinyin'" class="mandarin-preview-zhuyin">ㄩˋ ㄓㄤ</span>
               </div>
             </div>
           </div>
-        </section>
+        </div>
+      </section>
         <section id="dialect-pinyin-settings" class="settings-group">
           <div class="group-header dialect-group-header">
             <span class="group-icon"><img :src="pinyinIcon" alt=""></span>
@@ -286,7 +280,15 @@ async function confirmLanguageStyle() {
 .radio-options label:has(input:disabled){color:#858d87;cursor:not-allowed}
 .radio-options input:disabled{cursor:not-allowed}
 .control-line .inline-preview{flex:1;justify-content:center;min-width:180px;margin-top:0;border-left:0;border-radius:6px}
-.save-button{display:block;margin:12px 0 0 auto;padding:8px 15px;border:0;border-radius:6px;color:#fff;background:#2e7245;font-size:.82rem;font-weight:600;cursor:pointer;transition:background .18s ease}
+.language-choice-line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px}
+.mandarin-choice-line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.mandarin-preview{display:flex;align-items:center;gap:4px;padding:8px 12px;border-radius:6px;background:#f6f8f6;color:#344038;white-space:nowrap}
+.mandarin-preview-pinyin{font-family:'Pinyin AG','Cambria','Cambria Math',serif}
+.mandarin-preview-zhuyin{font-family:'Zhuyin Symbols','DFKai-SB','PMingLiU','MingLiU',serif}
+.mandarin-preview{font-size:1.15rem}
+.setting-row--compact{grid-template-columns:170px minmax(0,1fr);align-items:center;gap:18px;padding-top:12px;padding-bottom:12px}
+.setting-row--compact .setting-copy h3{margin:0}
+.save-button{display:block;margin:0;padding:8px 15px;border:0;border-radius:6px;color:#fff;background:#2e7245;font-size:.82rem;font-weight:600;cursor:pointer;transition:background .18s ease}
 .save-button:disabled{color:#929994;background:#e5e9e6;cursor:not-allowed}
 .setting-row--simple{grid-template-columns:1fr auto}
 .setting-control--calendar{max-width:none}
@@ -295,7 +297,9 @@ async function confirmLanguageStyle() {
 .settings-content{width:min(920px,100%);margin:0 auto}
 .page-header{width:min(920px,100%);margin-left:auto;margin-right:auto}
 .control-line .inline-preview{margin-left:auto;justify-content:flex-end;text-align:right}
-@media(max-width:680px){.control-line{display:grid;grid-template-columns:1fr}.control-line .inline-preview{width:auto;min-width:0;margin-left:0;justify-content:flex-end;text-align:right}.save-button{width:100%;min-height:40px}.setting-row--simple{grid-template-columns:1fr auto}}
+@media(max-width:680px){.control-line{display:grid;grid-template-columns:1fr}.control-line .inline-preview{width:auto;min-width:0;margin-left:0;justify-content:flex-end;text-align:right}.setting-row--simple{grid-template-columns:1fr auto}}
+@media(max-width:680px){.setting-row--compact{grid-template-columns:1fr;gap:6px}.language-choice-line{align-items:flex-start}}
+@media(max-width:680px){.mandarin-preview{margin-left:auto}}
 .pinyin-block-preview{min-width:0}
 .dialect-selector{display:grid;gap:10px}.dialect-options--active .dialect-option{justify-content:flex-start;padding-left:9px;cursor:grab;transition:opacity .15s ease,background .15s ease}.dialect-options--active .dialect-option:active{cursor:grabbing}.dialect-options--active .dialect-option.dragging{opacity:.45;background:#edf5ef}.drag-handle{width:22px;flex:0 0 22px;color:#9aa39c;font-size:1.2rem;line-height:1;text-align:center}.dialect-option-copy{display:flex;align-items:baseline;gap:7px;min-width:0;flex:1}.dialect-option-copy strong{color:#343c36;font-size:.86rem;line-height:1.35}.dialect-option-copy small{color:#858d87;font-size:.72rem;white-space:nowrap}.notation-action{display:grid;place-items:center;width:32px;height:32px;flex:0 0 32px;padding:0;border:1px solid transparent;border-radius:6px;background:transparent;font-size:1.25rem;line-height:1;cursor:pointer;transition:.15s ease}.notation-action--remove{color:#8b615f}.notation-action--remove:hover:not(:disabled){border-color:#e2cfcd;background:#fbf1f0}.notation-action--remove:disabled{color:#c8cdca;cursor:not-allowed}.notation-action--add{color:#276c3e}.notation-action--add:hover{border-color:#c9ddcf;background:#edf6f0}.dialect-disabled{overflow:hidden;border:1px solid #d8ddda;border-radius:7px;background:#eef0ef}.dialect-disabled>p{margin:0;padding:8px 12px;border-bottom:1px solid #dadddb;color:#858c87;font-size:.72rem;font-weight:600}.dialect-option--disabled{justify-content:flex-start;min-height:48px;padding-left:13px;background:transparent}.dialect-option--disabled+.dialect-option--disabled{border-top:1px solid #dadddb}.dialect-option--disabled .dialect-option-copy strong{color:#818984}.dialect-disabled--empty{display:none}
 .preview-popup{overflow:hidden;border:1px solid #dfe4e0;border-radius:8px;background:#fff}

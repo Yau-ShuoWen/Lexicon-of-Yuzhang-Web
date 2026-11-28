@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { request } from '../../services/request.js'
+import { protectExampleBlocks } from '../../utils/richText/exampleBlock.js'
 
 const props = defineProps({
   modelValue: {type: String, required: true},
@@ -46,8 +47,9 @@ const check = async (text, version) => {
   }
 
   try {
+    const protectedText = protectExampleBlocks(text)
     const params = new URLSearchParams()
-    params.append('text', buildText(text))
+    params.append('text', buildText(protectedText.masked))
 
     if (props.dict) params.append('dict', props.dict)
 
@@ -63,7 +65,7 @@ const check = async (text, version) => {
 
     if (version !== requestVersion) return
     isValid.value = data.left
-    result.value = data.right
+    result.value = protectedText.restore(data.right)
     resolved.value = true
     outputValueProxy.value = result.value.replace(/[\[\]]/g, '')
 

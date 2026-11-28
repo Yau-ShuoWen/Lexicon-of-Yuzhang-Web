@@ -1,6 +1,16 @@
 import { consumeBlockquote } from './blockquote.js'
 import { getRouteContext, parseInline } from './inline.js'
 import { consumeTable } from './table.js'
+import { consumeExample, examplePinyinHtml, exampleRubyHtml } from './exampleBlock.js'
+
+function renderExample(value) {
+    const escape = text => String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+    const related = value.related.length
+        ? `<div class="rt-example-related">相关词汇：${value.related.map(item => `${escape(item.word)} ${examplePinyinHtml(item.pinyin)}`).join('；')}</div>` : ''
+    const supplement = value.supplement ? `<div class="rt-example-supplement">${escape(value.supplement)}</div>` : ''
+    return `<div class="rt-example"><div class="rt-example-sentence" data-example-pinyin="${escape(value.pinyin)}">${exampleRubyHtml(value)}</div><div class="rt-example-translation">${escape(value.translation)}</div>${supplement}${related}</div>`
+}
 
 function splitStructuralLines(text) {
     const lines = []
@@ -123,6 +133,13 @@ export function renderRichText(text, context = getRouteContext()) {
     const renderInline = value => parseInline(value, inlineContext)
 
     while (index < lines.length) {
+        const example = consumeExample(lines, index)
+        if (example) {
+            parts.push({html: renderExample(example.value), block: true, kind: 'example'})
+            index = example.end
+            orderedIndex = 0
+            continue
+        }
         const blockquote = consumeBlockquote(lines, index, renderInline, renderContent)
         if (blockquote) {
             parts.push({html: blockquote.html, block: true, kind: 'blockquote'})

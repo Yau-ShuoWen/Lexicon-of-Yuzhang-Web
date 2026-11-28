@@ -1,9 +1,10 @@
 <script setup>
 import trashIcon from '../../assets/icons/trash.svg'
 import checkIcon from '../../assets/icons/check.svg'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { request } from '../../services/request.js'
 import RichText from './RichText.vue'
+import RichTextImageTextarea from './RichTextImageTextarea.vue'
 import { MACHINE_SC, MACHINE_TC, packPair, retainTranslated, unpackPair } from '../../utils/scTcLab.js'
 import { actionsExpanded } from '../../utils/scTcEditorPreferences.js'
 import { useUserSettings } from '../../utils/userSettings.js'
@@ -31,14 +32,16 @@ const busy = ref(false)
 const error = ref('')
 const hovered = ref(false)
 const previewVisible = ref(false)
-const previewHeld = ref(false)
 const previewPointerHeld = ref(false)
 const previewError = ref('')
 const previewData = ref({ sc: '', tc: '' })
 const previewMode = ref('pair')
+const plainMode = ref(false)
 let previewVersion = 0
 const tcBox = ref(null)
 const scBox = ref(null)
+const tcRichBox = ref(null)
+const scRichBox = ref(null)
 const mobile = ref(false)
 const isWordLayout = computed(() => props.layout === 'small')
 const isSentenceLayout = computed(() => props.layout === 'small-sentence')
@@ -227,7 +230,6 @@ async function openPreview() {
 function closePreview() {
   previewVersion++
   previewVisible.value = false
-  previewHeld.value = false
   previewPointerHeld.value = false
 }
 
@@ -245,40 +247,44 @@ function onPreviewPointerDown(event) {
 function onPreviewPointerUp() {
   if (!previewPointerHeld.value) return
   previewPointerHeld.value = false
-  if (!previewHeld.value) closePreview()
+  closePreview()
 }
 
 function onPreviewKeydown(event) {
   if (!props.richText) return
   if (event.key === 'Escape' && previewVisible.value) { closePreview(); return }
-  if (event.key !== 'F2' || !hovered.value || event.repeat || previewHeld.value) return
+  if (!['F2', 'F4'].includes(event.key) || (!hovered.value && !previewVisible.value) || event.repeat || event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return
   event.preventDefault()
-  previewHeld.value = true
-  if (!previewVisible.value) openPreview()
-}
-
-function onPreviewKeyup(event) {
-  if (event.key !== 'F2' || !previewHeld.value) return
-  previewHeld.value = false
-  if (!previewPointerHeld.value) closePreview()
+  if (event.key === 'F4') {
+    if (isCompactLayout.value) return
+    const activeSide = event.target.closest?.('.lab-field')?.dataset.language
+    plainMode.value = !plainMode.value
+    closePreview()
+    nextTick(() => {
+      tcRichBox.value?.setPlainMode(plainMode.value)
+      scRichBox.value?.setPlainMode(plainMode.value)
+      if (activeSide) (activeSide === 'tc' ? tcRichBox : scRichBox).value?.focusEditor()
+    })
+  } else if (previewVisible.value) closePreview()
+  else openPreview()
 }
 
 function onPointerLeave() {
   hovered.value = false
   if (isCompactLayout.value && previewVisible.value) return
-  if (previewHeld.value || previewPointerHeld.value) closePreview()
+  if (previewPointerHeld.value) closePreview()
 }
 
 function onWindowBlur() {
-  if (previewHeld.value || previewPointerHeld.value) closePreview()
+  if (previewPointerHeld.value) closePreview()
 }
+watch(effectiveMode, () => nextTick(() => { tcRichBox.value?.setPlainMode(plainMode.value); scRichBox.value?.setPlainMode(plainMode.value) }))
 
 onMounted(() => {
   mobileQuery = window.matchMedia('(max-width: 640px)')
   mobile.value = mobileQuery.matches
   mobileQuery.addEventListener('change', onMobileChange)
   window.addEventListener('keydown', onPreviewKeydown)
-  window.addEventListener('keyup', onPreviewKeyup)
   window.addEventListener('pointerup', onPreviewPointerUp)
   window.addEventListener('pointercancel', onPreviewPointerUp)
   window.addEventListener('blur', onWindowBlur)
@@ -287,7 +293,6 @@ onUnmounted(() => {
   heightObserver?.disconnect()
   mobileQuery?.removeEventListener('change', onMobileChange)
   window.removeEventListener('keydown', onPreviewKeydown)
-  window.removeEventListener('keyup', onPreviewKeyup)
   window.removeEventListener('pointerup', onPreviewPointerUp)
   window.removeEventListener('pointercancel', onPreviewPointerUp)
   window.removeEventListener('blur', onWindowBlur)
@@ -355,24 +360,26 @@ defineExpose({ synchronize, synchronizeForSave, hasPendingChanges: () => changed
     <p v-if="invalidPair && !changed" class="lab-invalid" role="status">简繁字数不一致，请检查后同步</p>
     <p v-if="effectiveMode === 'pair' && tcDirty && scDirty" class="lab-invalid" role="status">简体和繁体都有待同步修改</p>
     <div class="lab-fields">
-      <label v-if="effectiveMode !== 'sc'" class="lab-field">
+      <div v-if="effectiveMode !== 'sc'" class="lab-field" data-language="tc">
         <span v-if="effectiveMode === 'pair' && !isWordLayout" class="lab-field__title">繁体
           <img v-if="isEditing('tc')" class="lab-writing" :src="writingIcon" alt="繁体编辑中" />
           <img v-if="isMachine('tc')" class="lab-status lab-status--machine" :src="questionIcon" role="img" aria-label="繁体机翻待检查" />
           <img v-if="isChecked" class="lab-status lab-status--checked" :src="checkIcon" role="img" aria-label="繁体已确定" />
         </span>
-        <input v-if="usesInput" ref="tcBox" v-model="draft.tc" type="text" :placeholder="effectiveMode === 'pair' && isWordLayout ? '繁体' : ''" :aria-label="effectiveMode === 'pair' ? '繁体内容' : '输入内容'" :disabled="busy || (effectiveMode === 'pair' && scDirty)" @keydown="onKeydown" />
+        <RichTextImageTextarea v-if="richText && !isCompactLayout" ref="tcRichBox" :model-value="draft.tc" :style="{ '--lab-rich-rows': rows }" placeholder="繁体内容" :disabled="busy || (effectiveMode === 'pair' && scDirty)" :images-enabled="false" embedded @keydown.capture="onKeydown" @update:model-value="draft.tc = $event" />
+        <input v-else-if="usesInput" ref="tcBox" v-model="draft.tc" type="text" :placeholder="effectiveMode === 'pair' && isWordLayout ? '繁体' : ''" :aria-label="effectiveMode === 'pair' ? '繁体内容' : '输入内容'" :disabled="busy || (effectiveMode === 'pair' && scDirty)" @keydown="onKeydown" />
         <textarea v-else ref="tcBox" v-model="draft.tc" :aria-label="effectiveMode === 'pair' ? '繁体内容' : '输入内容'" :disabled="busy || (effectiveMode === 'pair' && scDirty)" :rows="rows" @keydown="onKeydown" @paste="isSentenceLayout && onSentencePaste($event)" @scroll="syncScroll($event, scBox)" />
-      </label>
-      <label v-if="effectiveMode !== 'tc'" class="lab-field">
+      </div>
+      <div v-if="effectiveMode !== 'tc'" class="lab-field" data-language="sc">
         <span v-if="effectiveMode === 'pair' && !isWordLayout" class="lab-field__title">简体
           <img v-if="isEditing('sc')" class="lab-writing" :src="writingIcon" alt="简体编辑中" />
           <img v-if="isMachine('sc')" class="lab-status lab-status--machine" :src="questionIcon" role="img" aria-label="简体机翻待检查" />
           <img v-if="isChecked" class="lab-status lab-status--checked" :src="checkIcon" role="img" aria-label="简体已确定" />
         </span>
-        <input v-if="usesInput" ref="scBox" v-model="draft.sc" type="text" :placeholder="effectiveMode === 'pair' && isWordLayout ? '简体' : ''" :aria-label="effectiveMode === 'pair' ? '简体内容' : '输入内容'" :disabled="busy || (effectiveMode === 'pair' && tcDirty)" @keydown="onKeydown" />
+        <RichTextImageTextarea v-if="richText && !isCompactLayout" ref="scRichBox" :model-value="draft.sc" :style="{ '--lab-rich-rows': rows }" placeholder="简体内容" :disabled="busy || (effectiveMode === 'pair' && tcDirty)" :images-enabled="false" embedded @keydown.capture="onKeydown" @update:model-value="draft.sc = $event" />
+        <input v-else-if="usesInput" ref="scBox" v-model="draft.sc" type="text" :placeholder="effectiveMode === 'pair' && isWordLayout ? '简体' : ''" :aria-label="effectiveMode === 'pair' ? '简体内容' : '输入内容'" :disabled="busy || (effectiveMode === 'pair' && tcDirty)" @keydown="onKeydown" />
         <textarea v-else ref="scBox" v-model="draft.sc" :aria-label="effectiveMode === 'pair' ? '简体内容' : '输入内容'" :disabled="busy || (effectiveMode === 'pair' && tcDirty)" :rows="rows" @keydown="onKeydown" @paste="isSentenceLayout && onSentencePaste($event)" @scroll="syncScroll($event, tcBox)" />
-      </label>
+      </div>
     </div>
     <div class="lab-tools">
       <button v-if="!isWordLayout" type="button" class="lab-action" :aria-label="actionsExpanded ? '收起' : '展开'" :aria-expanded="actionsExpanded" @click="actionsExpanded = !actionsExpanded"><img :src="actionsExpanded ? collapseIcon : expandIcon" alt="" /></button>
@@ -412,6 +419,7 @@ defineExpose({ synchronize, synchronizeForSave, hasPendingChanges: () => changed
 .lab-field textarea { box-sizing: border-box; width: 100%; resize: vertical; border: 1px solid #c8d2ca; border-radius: 10px; background: #fbfcfa; color: #203228; font: inherit; font-weight: 400; line-height: 1.6; padding: 12px 14px; outline: none; }
 .lab-field textarea:focus { border-color: #37744d; box-shadow: 0 0 0 3px rgba(55, 116, 77, .11); }
 .lab-field textarea:disabled { color: #89958c; background: #f0f3f0; }
+.lab-field :deep(.rich-image-editor--embedded .rich-image-editor__body), .lab-field :deep(.rich-image-editor--embedded .rich-image-editor__plain-text) { min-height: calc(var(--lab-rich-rows) * 1.6em + 28px); padding: 12px 14px; }
 .lab-editor--small .lab-fields { gap: 6px; flex-wrap: nowrap; }
 .lab-editor--small .lab-field { flex: 0 1 130px; min-width: 0; width: 130px; }
 .lab-editor--small-sentence .lab-fields { flex: 1 1 auto; min-width: 0; flex-direction: column; align-items: stretch; gap: 8px; }

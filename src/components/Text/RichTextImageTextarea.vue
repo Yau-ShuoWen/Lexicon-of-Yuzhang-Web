@@ -20,7 +20,14 @@ import moveIcon from '../../assets/icons/move.svg'
 import leftIcon from '../../assets/icons/to-left.svg'
 import rightIcon from '../../assets/icons/to-right.svg'
 import ungroupIcon from '../../assets/icons/ungroup.svg'
-import plusIcon from '../../assets/icons/plus-white.svg'
+import copyIcon from '../../assets/icons/copy.svg'
+import cutIcon from '../../assets/icons/cut.svg'
+import trashIcon from '../../assets/icons/trash.svg'
+import pasteExampleIcon from '../../assets/icons/paste-example.svg'
+import checkExampleIcon from '../../assets/icons/check-example.svg'
+import { attachTableScrollShadow } from '../../utils/richText/tableScrollShadow.js'
+import { hydrateExamplePinyin } from '../../utils/richText/examplePinyinDisplay.js'
+import { checkExample, consumeExample, decodeExample, emptyExample, encodeExample, examplePinyinHtml, exampleRubyHtml, recognizeExample } from '../../utils/richText/exampleBlock.js'
 import { clearDiaryTableShadows, renderDiaryBody } from '../../views/Diary/diaryBodyStyle.js'
 import { BLOCKQUOTE_TAG_MAP, UNDEFINED_BLOCKQUOTE_STYLE, blockquoteStyleForTag, blockquoteStyleVariables } from '../../utils/blockquote.js'
 import quoteTagIcon from '../../assets/icons/calendar/bookmark.svg'
@@ -31,6 +38,8 @@ const props = defineProps({
   ownerId: { type: [String, Number], default: null },
   placeholder: { type: String, default: '' },
   imagesEnabled: { type: Boolean, default: true },
+  embedded: { type: Boolean, default: false },
+  disabled: { type: Boolean, default: false },
   localImages: { type: Boolean, default: false },
   images: { type: Object, default: () => ({}) }
 })
@@ -177,6 +186,20 @@ let internalDragActive = false
 const editorHovered = ref(false)
 const fullPreview = ref(false)
 const fullPreviewBody = ref(null)
+const plainMode = ref(false)
+const plainText = ref('')
+const plainTextarea = ref(null)
+function createExample() {
+  const instance = editor.value
+  if (!instance) return
+  const insertAt = pendingInsertPosition ?? instance.state.selection.from
+  closeInsertMenu()
+  const $position = instance.state.doc.resolve(Math.min(insertAt, instance.state.doc.content.size))
+  const empty = $position.depth && $position.node(1).type.name === 'paragraph' && !$position.node(1).content.size
+  const range = empty ? { from: $position.before(1), to: $position.after(1) } : $position.depth ? $position.after(1) : $position.pos
+  instance.commands.insertContentAt(range, { type: 'editorExample', attrs: { value: emptyExample() } })
+  pendingInsertPosition = null
+}
 
 function renderFullPreview() {
   const body = fullPreviewBody.value
@@ -191,7 +214,28 @@ function renderFullPreview() {
 function toggleFullPreview() {
   fullPreview.value = !fullPreview.value
   if (fullPreview.value) { closeInsertMenu(); nextTick(renderFullPreview) }
-  else nextTick(() => editor.value?.commands.focus())
+  else nextTick(() => plainMode.value ? plainTextarea.value?.focus() : editor.value?.commands.focus())
+}
+function togglePlainMode() {
+  fullPreview.value = false
+  if (plainMode.value) {
+    editor.value?.commands.setContent(toDocument(plainText.value), { emitUpdate: false })
+    plainMode.value = false
+    if (!props.embedded) nextTick(() => editor.value?.commands.focus())
+  } else {
+    plainText.value = fromDocument()
+    fullPreview.value = false
+    closeInsertMenu()
+    formatBubble.value = null
+    plainMode.value = true
+    if (!props.embedded) nextTick(() => plainTextarea.value?.focus())
+  }
+}
+function updatePlainText(event) {
+  plainText.value = event.target.value
+  emittedValues.add(plainText.value)
+  if (emittedValues.size > 100) emittedValues.delete(emittedValues.values().next().value)
+  emit('update:modelValue', plainText.value)
 }
 function openFullPreviewImage(event) {
   const image = event.target.closest?.('.rt-picture img[data-image-id]')
@@ -322,6 +366,8 @@ function toDocument(value) {
     type: 'doc',
     content: lines.flatMap((sourceLine, index) => {
       if (index < coveredUntil) return []
+      const example = consumeExample(lines, index)
+      if (example) { coveredUntil = example.end; return [{ type: 'editorExample', attrs: { value: example.value } }] }
       const quote = quoteFromLines(lines, index)
       if (quote) { coveredUntil = quote.end; return [quote.node] }
       const table = tableFromLines(lines, index)
@@ -346,6 +392,7 @@ function toDocument(value) {
   }
 }
 function textOf(node) {
+  if (node.type === 'editorExample') return encodeExample(node.attrs.value)
   if (node.type === 'editorQuote') {
     const lines = (node.content || []).map(textOf)
     if (node.attrs?.tag === 'tag') {
@@ -383,6 +430,8 @@ function textOf(node) {
   return (node.content || []).map(textOf).join('')
 }
 function plainFromSlice(slice) {
+  if (slice.content.content.some(node => node.type.name === 'editorExample'))
+    return slice.content.content.map(node => textOf(node.toJSON())).join('\n')
   let containsQuote = false
   slice.content.forEach(node => {
     if (node.type.name === 'editorQuote' || node.type.name === 'quoteTitle') containsQuote = true
@@ -395,7 +444,7 @@ function plainFromSlice(slice) {
 }
 function plainTextSlice(text, schema) {
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
-  if (lines.some((_, index) => tableFromLines(lines, index) || quoteFromLines(lines, index))) {
+  if (lines.some((_, index) => consumeExample(lines, index) || tableFromLines(lines, index) || quoteFromLines(lines, index))) {
     return new Slice(Fragment.fromArray(toDocument(text).content.map(node => schema.nodeFromJSON(node))), 0, 0)
   }
   const paragraphs = text.replace(/\r\n?/g, '\n').split('\n').map(line => {
@@ -432,6 +481,7 @@ function fromDocument() {
   return (editor.value?.getJSON().content || []).map(textOf).join('\n')
 }
 function updateModel() {
+  if (plainMode.value) return
   const value = fromDocument()
   emittedValues.add(value)
   if (emittedValues.size > 100) emittedValues.delete(emittedValues.values().next().value)
@@ -617,8 +667,8 @@ function showFormatBubble() {
 }
 function onEditorPointerDown(event) {
   if (event.pointerType === 'mouse' && event.button !== 0) { formatBubble.value = null; return }
+  if (event.target.closest?.('.rich-image-editor__example')) return
   if (!event.target.closest?.('.rich-image-editor__body')) return
-  if (event.target.closest?.('.rich-image-editor__table-add')) return
   const frame = event.target.closest?.('.rich-image-editor__table-frame')
   const cell = event.target.closest?.('[data-editor-cell]')
   if (frame && !cell && editor.value) {
@@ -1014,6 +1064,13 @@ function openInsertMenuAt(position, x, y) {
     y: Math.max(8, Math.min(y, window.innerHeight - 100))
   }
 }
+function openExampleMenu(position, value, x, y) {
+  const node = editor.value?.state.doc.nodeAt(position)
+  if (node?.type.name !== 'editorExample') return
+  insertMenu.value = { kind: 'example-actions', position, value: structuredClone(value),
+    x: Math.max(8, Math.min(x, window.innerWidth - 170)),
+    y: Math.max(8, Math.min(y, window.innerHeight - 120)) }
+}
 function onEditorContextMenu(view, event) {
   if (event.target.closest?.('.rich-image-editor__picture, .rich-image-editor__group')) return false
   formatBubble.value = null
@@ -1121,6 +1178,26 @@ async function operateTable(action) {
   if (action !== 'copy') removeTableAt(instance.view, menu.position)
   closeInsertMenu()
 }
+async function operateExample(action) {
+  const menu = insertMenu.value
+  const instance = editor.value
+  if (menu?.kind !== 'example-actions' || !instance) return
+  const node = instance.state.doc.nodeAt(menu.position)
+  if (node?.type.name !== 'editorExample') { closeInsertMenu(); return }
+  if (action !== 'delete') {
+    try { await navigator.clipboard.writeText(encodeExample(menu.value)) }
+    catch { alert('复制例句失败，请检查剪贴板权限'); return }
+  }
+  if (action !== 'copy') instance.view.dispatch(instance.state.tr.delete(menu.position, menu.position + node.nodeSize))
+  closeInsertMenu()
+}
+function addTableFromMenu(kind) {
+  const position = insertMenu.value?.position
+  if (position == null) return
+  if (kind === 'row') appendTableRow(position)
+  else appendTableColumn(position)
+  closeInsertMenu()
+}
 function openTableDraft() {
   const menu = insertMenu.value
   if (!menu) return
@@ -1188,14 +1265,13 @@ function setQuoteStyle(tag) {
 function adjustTableDraft(field, delta) {
   const draft = insertMenu.value
   if (draft?.kind !== 'table-create') return
-  const max = field === 'rows' ? 30 : 12
-  draft[field] = Math.max(1, Math.min(max, (Number(draft[field]) || 1) + delta))
+  draft[field] = Math.max(1, (Number(draft[field]) || 1) + delta)
 }
 function createTable() {
   const draft = insertMenu.value
   if (draft?.kind !== 'table-create' || !editor.value) return
-  const rowCount = Math.max(1, Math.min(30, Number(draft.rows) || 1))
-  const columnCount = Math.max(1, Math.min(12, Number(draft.columns) || 1))
+  const rowCount = Math.max(1, Math.trunc(Number(draft.rows) || 1))
+  const columnCount = Math.max(1, Math.trunc(Number(draft.columns) || 1))
   const columns = Array.from({ length: columnCount }, () => ({ align: 'left', width: 'nowrap' }))
   const content = Array.from({ length: rowCount }, () => ({ type: 'editorTableRow',
     content: Array.from({ length: columnCount }, () => ({ type: 'editorTableCell',
@@ -1432,9 +1508,12 @@ function onViewerKeydown(event) {
   else if (event.key === '-') { event.preventDefault(); setZoom(zoom.value - .1) }
 }
 function onPreviewShortcut(event) {
-  if (event.key !== 'F2' || event.repeat || previewId.value || !editorHovered.value) return
+  if (props.embedded) return
+  if (!['F2', 'F4'].includes(event.key) || event.repeat || previewId.value || !editorHovered.value) return
+  if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return
   event.preventDefault()
-  toggleFullPreview()
+  if (event.key === 'F4') togglePlainMode()
+  else toggleFullPreview()
 }
 
 const RichFormat = Mark.create({
@@ -1529,7 +1608,7 @@ function tableIsCompact(node) {
 function appendTableRow(position) {
   const instance = editor.value
   const table = instance?.state.doc.nodeAt(position)
-  if (table?.type.name !== 'editorTable' || table.childCount >= 30) return
+  if (table?.type.name !== 'editorTable') return
   const { editorTableRow, editorTableCell } = instance.state.schema.nodes
   const cells = Array.from({ length: table.attrs.columns.length }, () =>
     editorTableCell.create(null, instance.state.schema.nodes.paragraph.create()))
@@ -1538,7 +1617,7 @@ function appendTableRow(position) {
 function appendTableColumn(position) {
   const instance = editor.value
   const table = instance?.state.doc.nodeAt(position)
-  if (table?.type.name !== 'editorTable' || table.attrs.columns.length >= 12) return
+  if (table?.type.name !== 'editorTable') return
   const tr = instance.state.tr
   const rowEnds = []
   table.forEach((row, offset) => rowEnds.push(position + 1 + offset + row.nodeSize - 1))
@@ -1554,46 +1633,20 @@ const EditorTable = Node.create({
   addAttributes() { return { columns: { default: [] }, hasHeader: { default: false }, leftHeader: { default: false } } },
   parseHTML() { return [{ tag: 'div[data-editor-table]' }] },
   renderHTML({ node }) { return ['div', { 'data-editor-table': '', class: `rich-image-editor__table-frame${tableIsCompact(node) ? ' rich-image-editor__table-frame--compact' : ''}` },
-    ['div', { class: 'rich-image-editor__table-scroll' }, ['table', { 'data-has-header': String(node.attrs.hasHeader),
+    ['div', { class: 'rich-image-editor__table-scroll rt-table-wrap' }, ['table', { 'data-has-header': String(node.attrs.hasHeader),
       class: `rich-image-editor__table${tableIsCompact(node) ? ' rich-image-editor__table--compact' : ''}` }, ['tbody', 0]]]] },
   addNodeView() {
     return ({ node, getPos }) => {
       const frame = document.createElement('div')
       frame.dataset.editorTable = ''
       const scroll = document.createElement('div')
-      scroll.className = 'rich-image-editor__table-scroll'
+      scroll.className = 'rich-image-editor__table-scroll rt-table-wrap'
       const table = document.createElement('table')
       const tbody = document.createElement('tbody')
       table.append(tbody)
       scroll.append(table)
       frame.append(scroll)
-      const addButton = (kind, label, action) => {
-        const button = document.createElement('button')
-        button.type = 'button'
-        button.className = `rich-image-editor__table-add rich-image-editor__table-add--${kind}`
-        button.setAttribute('aria-label', label)
-        button.title = label
-        const icon = document.createElement('img')
-        icon.src = plusIcon
-        icon.alt = ''
-        button.append(icon)
-        button.contentEditable = 'false'
-        button.addEventListener('mousedown', event => event.preventDefault())
-        button.addEventListener('click', event => { event.preventDefault(); action(getPos()) })
-        frame.append(button)
-        return button
-      }
-      const addColumn = addButton('column', '在右侧增加一列', appendTableColumn)
-      const addRow = addButton('row', '在下方增加一行', appendTableRow)
-      const placeButtons = () => {
-        const firstRow = tbody.firstElementChild?.getBoundingClientRect()
-        const firstCell = tbody.firstElementChild?.firstElementChild?.getBoundingClientRect()
-        const bounds = frame.getBoundingClientRect()
-        if (firstRow) addColumn.style.top = `${firstRow.top + firstRow.height / 2 - bounds.top}px`
-        if (firstCell) addRow.style.left = `${firstCell.left + firstCell.width / 2 - bounds.left}px`
-      }
-      const observer = new ResizeObserver(placeButtons)
-      observer.observe(table)
+      const clearShadow = attachTableScrollShadow(frame, scroll)
       const update = current => {
         if (current.type.name !== 'editorTable') return false
         const compact = tableIsCompact(current)
@@ -1603,16 +1656,12 @@ const EditorTable = Node.create({
         table.className = `rich-image-editor__table${compact ? ' rich-image-editor__table--compact' : ''}`
         table.dataset.hasHeader = String(current.attrs.hasHeader)
         table.dataset.leftHeader = String(current.attrs.leftHeader)
-        addColumn.disabled = current.attrs.columns.length >= 12
-        addRow.disabled = current.childCount >= 30
-        requestAnimationFrame(() => { if (frame.isConnected) placeButtons() })
         return true
       }
       update(node)
       return { dom: frame, contentDOM: tbody, update,
-        stopEvent: event => !!event.target.closest?.('.rich-image-editor__table-add'),
         ignoreMutation: mutation => mutation.type !== 'selection' && !tbody.contains(mutation.target),
-        destroy: () => observer.disconnect() }
+        destroy: clearShadow }
     }
   }
 })
@@ -1625,6 +1674,176 @@ const EditorTableCell = Node.create({
   name: 'editorTableCell', content: 'paragraph+', isolating: true,
   parseHTML() { return [{ tag: 'td[data-editor-cell]' }] },
   renderHTML() { return ['td', { 'data-editor-cell': '' }, 0] }
+})
+
+const EditorExample = Node.create({
+  name: 'editorExample', group: 'block', atom: true, isolating: true, selectable: false, draggable: false,
+  addAttributes() { return { value: { default: emptyExample(), parseHTML: element => decodeExample(element.getAttribute('data-example-source') || '') } } },
+  parseHTML() { return [{ tag: 'div[data-editor-example]' }] },
+  renderHTML({ node }) { return ['div', { 'data-editor-example': '', 'data-example-source': encodeExample(node.attrs.value),
+    class: 'rich-image-editor__example', contenteditable: 'false' }, '例句'] },
+  addNodeView() {
+    return ({ node, getPos }) => {
+      const dom = document.createElement('div')
+      dom.className = 'rich-image-editor__example'
+      dom.contentEditable = 'false'
+      dom.draggable = false
+      dom.addEventListener('dragstart', event => { event.preventDefault(); event.stopPropagation() }, true)
+      let draft = structuredClone(node.attrs.value)
+      let savedSource = encodeExample(node.attrs.value)
+      let editing = !draft.word && !draft.pinyin && !draft.translation
+      const input = (value, label, changed) => {
+        const element = document.createElement('div')
+        element.textContent = value
+        element.contentEditable = String(!props.disabled)
+        element.setAttribute('role', 'textbox')
+        element.setAttribute('aria-label', label)
+        element.spellcheck = false
+        element.addEventListener('pointerdown', event => event.stopPropagation())
+        element.addEventListener('input', () => {
+          const value = label === '读音' ? element.textContent.replace(/^\[|\]$/g, '') : element.innerText
+          changed(value)
+          showIssues()
+        })
+        return element
+      }
+      const button = (label, action) => {
+        const element = document.createElement('button')
+        element.type = 'button'
+        element.textContent = label
+        element.disabled = props.disabled
+        element.addEventListener('click', action)
+        return element
+      }
+      const issues = document.createElement('div')
+      issues.className = 'rich-image-editor__example-issues'
+      const showIssues = () => { issues.textContent = checkExample(draft).join('；') }
+      const save = () => {
+        const position = getPos()
+        const current = editor.value?.state.doc.nodeAt(position)
+        if (current?.type.name !== 'editorExample') return
+        editing = false
+        editor.value.view.dispatch(editor.value.state.tr.setNodeMarkup(position, undefined, { value: structuredClone(draft) }))
+        if (dom.classList.contains('rich-image-editor__example--editing')) render()
+      }
+      const display = () => {
+        const sentence = document.createElement('div')
+        sentence.className = 'rich-image-editor__example-sentence'
+        sentence.innerHTML = exampleRubyHtml(draft)
+        const translation = document.createElement('div')
+        translation.className = 'rich-image-editor__example-translation'
+        translation.textContent = draft.translation
+        dom.append(sentence, translation)
+        if (draft.supplement) {
+          const supplement = document.createElement('div')
+          supplement.className = 'rich-image-editor__example-supplement'
+          supplement.textContent = draft.supplement
+          dom.append(supplement)
+        }
+        queueMicrotask(() => hydrateExamplePinyin(dom, window.location.pathname.split('/')[2]))
+        if (draft.related.length) {
+          const related = document.createElement('div')
+          related.className = 'rich-image-editor__example-related'
+          draft.related.forEach((item, index) => {
+            if (index) related.append(document.createTextNode('；'))
+            related.append(document.createTextNode(`${item.word} `))
+            const pinyin = document.createElement('span')
+            pinyin.innerHTML = examplePinyinHtml(item.pinyin)
+            related.append(pinyin)
+          })
+          dom.append(related)
+        }
+      }
+      const render = () => {
+        dom.dataset.editorExample = ''
+        dom.dataset.exampleSource = encodeExample(draft)
+        dom.replaceChildren()
+        dom.classList.toggle('rich-image-editor__example--editing', editing)
+        if (!editing) { display(); return }
+        const paste = button('粘贴', async () => {
+          try {
+            const source = await navigator.clipboard.readText()
+            const recognized = recognizeExample(source)
+            if (recognized) { draft = recognized; render() }
+            else issues.textContent = '剪贴板内容未识别为例句表格'
+          } catch {
+            issues.textContent = '无法读取剪贴板，请允许浏览器访问剪贴板'
+          }
+        })
+        paste.className = 'rich-image-editor__example-paste'
+        const pasteIcon = document.createElement('img')
+        pasteIcon.src = pasteExampleIcon
+        pasteIcon.alt = ''
+        paste.prepend(pasteIcon)
+        const table = document.createElement('table')
+        const row = (key, value, change) => {
+          const tr = document.createElement('tr')
+          if (key === '读音') tr.className = 'rich-image-editor__example-pinyin-row'
+          const th = document.createElement('th')
+          th.textContent = key
+          const td = document.createElement('td')
+          if (key === '读音') td.append(document.createTextNode('['))
+          td.append(input(value, key, change))
+          if (key === '读音') td.append(document.createTextNode(']'))
+          tr.append(th, td)
+          table.append(tr)
+        }
+        row('例句', draft.translation, value => { draft.translation = value })
+        row('说法', draft.word, value => { draft.word = value })
+        row('读音', draft.pinyin, value => { draft.pinyin = value })
+        const supplementRow = document.createElement('tr')
+        const supplementHeader = document.createElement('th')
+        supplementHeader.textContent = '补充'
+        const supplementCell = document.createElement('td')
+        const supplement = input(draft.supplement || '', '补充', value => { draft.supplement = value })
+        supplement.setAttribute('aria-label', '补充')
+        supplementCell.append(supplement)
+        supplementRow.append(supplementHeader, supplementCell)
+        table.append(supplementRow)
+        const done = button('', save)
+        done.className = 'rich-image-editor__example-done'
+        done.setAttribute('aria-label', '完成编辑')
+        done.title = '完成编辑'
+        const checkIcon = document.createElement('img')
+        checkIcon.src = checkExampleIcon
+        checkIcon.alt = ''
+        done.append(checkIcon)
+        const actionRow = document.createElement('tr')
+        const actionCell = document.createElement('td')
+        actionCell.colSpan = 2
+        const actionContent = document.createElement('div')
+        actionContent.className = 'rich-image-editor__example-actions'
+        actionContent.append(issues, paste, done)
+        actionCell.append(actionContent)
+        actionRow.append(actionCell)
+        table.append(actionRow)
+        dom.append(table)
+        showIssues()
+      }
+      render()
+      dom.addEventListener('dblclick', event => {
+        if (editing || props.disabled) return
+        event.preventDefault()
+        editing = true
+        render()
+        dom.querySelector('table [contenteditable="true"]')?.focus()
+      })
+      dom.addEventListener('contextmenu', event => {
+        event.preventDefault()
+        event.stopPropagation()
+        openExampleMenu(getPos(), draft, event.clientX, event.clientY)
+      })
+      return { dom, update(current) {
+        if (current.type.name !== 'editorExample') return false
+        const nextSource = encodeExample(current.attrs.value)
+        if (nextSource === savedSource) return true
+        savedSource = nextSource
+        draft = structuredClone(current.attrs.value)
+        render()
+        return true
+      }, stopEvent: event => dom.contains(event.target), ignoreMutation: () => true }
+    }
+  }
 })
 
 const ListMarker = Node.create({
@@ -2008,7 +2227,7 @@ function insertExistingImage(image) {
   } }).run()
   emit('image-added', image)
 }
-defineExpose({ chooseImage, insertExistingImage })
+defineExpose({ chooseImage, insertExistingImage, setPlainMode: value => { if (plainMode.value !== value) togglePlainMode() }, focusEditor: () => plainMode.value ? plainTextarea.value?.focus() : editor.value?.commands.focus() })
 onMounted(() => {
   window.addEventListener('keydown', onPreviewShortcut)
   window.addEventListener('keydown', onInsertMenuKeydown)
@@ -2019,13 +2238,14 @@ onMounted(() => {
   window.addEventListener('pointercancel', onSelectionPointerEnd)
   editor.value = new Editor({
     content: toDocument(props.modelValue),
+    editable: !props.disabled,
     extensions: [StarterKit.configure({
       bold: false, blockquote: false, bulletList: false, code: false, codeBlock: false,
       dropcursor: false,
       heading: false, horizontalRule: false, italic: false, link: false,
       listItem: false, listKeymap: false, orderedList: false, strike: false,
       underline: false, trailingNode: false, paragraph: false
-    }), EditorParagraph, EditorQuote, QuoteTitle, EditorTable, EditorTableRow, EditorTableCell, ListMarker, RichFormat, RichComment, FormatBoundary, ...(props.imagesEnabled ? [DiaryImageGroup, DiaryImage.configure({ inline: true })] : [])],
+    }), EditorParagraph, EditorQuote, QuoteTitle, EditorTable, EditorTableRow, EditorTableCell, EditorExample, ListMarker, RichFormat, RichComment, FormatBoundary, ...(props.imagesEnabled ? [DiaryImageGroup, DiaryImage.configure({ inline: true })] : [])],
     editorProps: {
       attributes: { class: 'rich-image-editor__body', 'aria-label': props.placeholder, spellcheck: 'false' },
       decorations: state => {
@@ -2185,10 +2405,13 @@ onMounted(() => {
 })
 onUnmounted(() => { finishBoxDrag(); cancelAnimationFrame(formatBubbleFrame); window.removeEventListener('keydown', onPreviewShortcut); window.removeEventListener('keydown', onInsertMenuKeydown); window.removeEventListener('scroll', refreshMobileInsertButton, true); window.removeEventListener('pointermove', moveTableCornerDrag); window.removeEventListener('pointerup', onSelectionPointerEnd); window.removeEventListener('pointercancel', onSelectionPointerEnd); document.removeEventListener('pointerdown', onOutsideInsertMenu); for (const timer of retryTimers.values()) clearTimeout(timer); if (fullPreviewBody.value) clearDiaryTableShadows(fullPreviewBody.value); editor.value?.destroy() })
 watch(() => props.modelValue, value => {
-  if (emittedValues.has(value) || !editor.value || value === fromDocument()) return
+  if (emittedValues.has(value)) return
+  if (plainMode.value) { plainText.value = value; return }
+  if (!editor.value || value === fromDocument()) return
   emittedValues.clear()
   editor.value.commands.setContent(toDocument(value), { emitUpdate: false })
 })
+watch(() => props.disabled, value => editor.value?.setEditable(!value))
 watch(() => props.images, images => {
   for (const [id, image] of Object.entries(images)) setImageInDocument(id, image)
 }, { deep: true })
@@ -2196,18 +2419,19 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 </script>
 
 <template>
-  <div class="rich-image-editor" :class="{ 'rich-image-editor--dragging': dragging }" @pointerenter="editorHovered = true" @pointerleave="editorHovered = false" @pointerdown="onEditorPointerDown" @dragover="onFileDragOver" @dragleave="onFileDragLeave" @drop="dragging = false">
-    <div class="rich-image-editor__head"><span>正文</span><span class="rich-image-editor__head-actions"><button type="button" @click="toggleFullPreview">{{ fullPreview ? '继续编辑' : '预览正文' }}</button><button v-if="imagesEnabled && !fullPreview" type="button" @click="chooseImage">{{ uploading ? '继续上传图片' : '上传图片' }}</button></span></div>
-    <div v-show="!fullPreview" class="rich-image-editor__workarea"><EditorContent :editor="editor" /></div>
+  <div class="rich-image-editor" :class="{ 'rich-image-editor--dragging': dragging, 'rich-image-editor--embedded': embedded }" @pointerenter="editorHovered = true" @pointerleave="editorHovered = false" @pointerdown="onEditorPointerDown" @dragover="onFileDragOver" @dragleave="onFileDragLeave" @drop="dragging = false">
+    <div v-if="!embedded" class="rich-image-editor__head"><span>正文</span><span class="rich-image-editor__head-actions"><button type="button" title="F4" @click="togglePlainMode">{{ plainMode ? '富文本' : '纯文本' }}</button><button type="button" @click="toggleFullPreview">{{ fullPreview ? '继续编辑' : '预览正文' }}</button><button v-if="imagesEnabled && !fullPreview && !plainMode" type="button" @click="chooseImage">{{ uploading ? '继续上传图片' : '上传图片' }}</button></span></div>
+    <div v-show="!fullPreview && !plainMode" class="rich-image-editor__workarea"><EditorContent :editor="editor" /></div>
+    <textarea v-show="!fullPreview && plainMode" ref="plainTextarea" class="rich-image-editor__plain-text" :value="plainText" :placeholder="placeholder" :disabled="disabled" spellcheck="false" @input="updatePlainText" />
     <div v-show="fullPreview" ref="fullPreviewBody" class="diary-inline-preview" aria-label="日记正文预览" @click="openFullPreviewImage" @contextmenu="onFullPreviewContextMenu" />
-    <div v-if="imagesEnabled" class="rich-image-editor__hint">{{ fullPreview ? (isMobile ? '点击继续编辑返回正文。' : '右键图片可调整大小；按 F2 或点击继续编辑返回正文。') : isMobile ? '在正文光标旁点＋插入图片或图片组；双击图片调整大小或删除。' : '在正文中右键插入图片或图片组，右键图片可调整大小或删除；单击图片预览。按 F2 可切换预览。' }}</div>
+    <div v-if="imagesEnabled && !plainMode && !embedded" class="rich-image-editor__hint">{{ fullPreview ? (isMobile ? '点击继续编辑返回正文。' : '右键图片可调整大小；按 F2 或点击继续编辑返回正文。') : isMobile ? '在正文光标旁点＋插入图片或图片组；双击图片调整大小或删除。' : '在正文中右键插入图片或图片组，右键图片可调整大小或删除；单击图片预览。按 F2 可切换预览。' }}</div>
     <input v-if="imagesEnabled" ref="fileInput" type="file" accept="image/*" class="rich-image-editor__file-input" @change="upload($event.target.files[0], isMobile && pendingInsertPosition === null, pendingInsertPosition)" />
     <Teleport to="body">
-      <div v-if="formatBubble && !fullPreview" class="rich-image-editor__format-bubble" :style="{ left: `${formatBubble.x}px`, top: `${formatBubble.y}px` }" role="toolbar" aria-label="文字格式" @mousedown.prevent>
+      <div v-if="formatBubble && !fullPreview && !plainMode" class="rich-image-editor__format-bubble" :style="{ left: `${formatBubble.x}px`, top: `${formatBubble.y}px` }" role="toolbar" aria-label="文字格式" @mousedown.prevent>
         <button v-for="format in textFormats.filter(item => item.key !== 'h1' || formatBubble.wholeLine)" :key="format.key" type="button" :class="[`rich-image-editor__format-button--${format.key}`, { 'is-active': formatBubble.key === format.key }]" :aria-label="format.label" :title="format.label" :disabled="!!formatBubble.key" @click="formatSelectedText(format.key)"><span>{{ format.glyph }}</span></button>
         <button v-if="formatBubble.key" type="button" class="rich-image-editor__format-cancel" :aria-label="`取消${textFormats.find(item => item.key === formatBubble.key)?.label || '格式'}`" :title="`取消${textFormats.find(item => item.key === formatBubble.key)?.label || '格式'}`" @click="formatSelectedText(formatBubble.key)"><img :src="closeIcon" alt="" /></button>
       </div>
-      <button v-if="imagesEnabled && mobileInsertButton && !insertMenu && !fullPreview" type="button" class="rich-image-editor__mobile-insert" :style="{ left: `${mobileInsertButton.x}px`, top: `${mobileInsertButton.y}px` }" aria-label="插入图片或图片组" @pointerdown.prevent @click="openMobileInsertMenu">＋</button>
+      <button v-if="imagesEnabled && mobileInsertButton && !insertMenu && !fullPreview && !plainMode" type="button" class="rich-image-editor__mobile-insert" :style="{ left: `${mobileInsertButton.x}px`, top: `${mobileInsertButton.y}px` }" aria-label="插入图片或图片组" @pointerdown.prevent @click="openMobileInsertMenu">＋</button>
       <div v-if="insertMenu" class="rich-image-editor__insert-menu" :style="{ left: `${insertMenu.x}px`, top: `${insertMenu.y}px` }" role="menu" :aria-label="insertMenu.kind === 'image' ? '图片操作' : '插入内容'">
         <template v-if="insertMenu.kind === 'image'">
           <div class="rich-image-editor__menu-heading">图片大小 <span>{{ activeImageWidth }}px</span></div>
@@ -2229,24 +2453,33 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
               <label class="rich-image-editor__menu-field">宽度行为<select :value="editor?.state.doc.nodeAt(insertMenu.position)?.attrs.columns[insertMenu.columnIndex]?.width" @change="updateTableColumn('width', $event.target.value)"><option value="nowrap">按内容宽度</option><option value="normal">一般宽度</option><option value="long">长内容</option></select></label>
               <label class="rich-image-editor__menu-field">对齐<select :value="editor?.state.doc.nodeAt(insertMenu.position)?.attrs.columns[insertMenu.columnIndex]?.align" @change="updateTableColumn('align', $event.target.value)"><option value="left">靠左</option><option value="center">居中</option><option value="right">靠右</option></select></label>
             </div>
-            <div class="rich-image-editor__table-menu-actions"><button type="button" role="menuitem" @click="operateTable('copy')">复制表格</button><button type="button" role="menuitem" @click="operateTable('cut')">剪切表格</button><button type="button" role="menuitem" @click="operateTable('delete')">删除表格</button></div>
+            <div class="rich-image-editor__table-menu-actions"><button type="button" role="menuitem" @click="addTableFromMenu('row')">新增行</button><button type="button" role="menuitem" @click="addTableFromMenu('column')">新增列</button><div class="rich-image-editor__menu-divider"></div><button type="button" role="menuitem" @click="operateTable('copy')"><img :src="copyIcon" alt="" />复制表格</button><button type="button" role="menuitem" @click="operateTable('cut')"><img :src="cutIcon" alt="" />剪切表格</button><button type="button" role="menuitem" @click="operateTable('delete')"><img :src="trashIcon" alt="" />删除表格</button></div>
           </div>
         </template>
         <template v-else-if="insertMenu.kind === 'table-actions'">
-          <button type="button" role="menuitem" @click="operateTable('copy')">复制表格</button>
-          <button type="button" role="menuitem" @click="operateTable('cut')">剪切表格</button>
-          <button type="button" role="menuitem" @click="operateTable('delete')">删除表格</button>
+          <button type="button" role="menuitem" @click="addTableFromMenu('row')">新增行</button>
+          <button type="button" role="menuitem" @click="addTableFromMenu('column')">新增列</button>
+          <div class="rich-image-editor__menu-divider"></div>
+          <button type="button" role="menuitem" @click="operateTable('copy')"><img :src="copyIcon" alt="" />复制表格</button>
+          <button type="button" role="menuitem" @click="operateTable('cut')"><img :src="cutIcon" alt="" />剪切表格</button>
+          <button type="button" role="menuitem" @click="operateTable('delete')"><img :src="trashIcon" alt="" />删除表格</button>
+        </template>
+        <template v-else-if="insertMenu.kind === 'example-actions'">
+          <button type="button" role="menuitem" @click="operateExample('copy')"><img :src="copyIcon" alt="" />复制例句</button>
+          <button type="button" role="menuitem" @click="operateExample('cut')"><img :src="cutIcon" alt="" />剪切例句</button>
+          <button type="button" role="menuitem" @click="operateExample('delete')"><img :src="trashIcon" alt="" />删除例句</button>
         </template>
         <form v-else-if="insertMenu.kind === 'table-create'" class="rich-image-editor__table-create" @submit.prevent="createTable">
           <div class="rich-image-editor__menu-heading">创建竖向表格</div>
-          <div class="rich-image-editor__menu-field rich-image-editor__table-count"><label for="rich-editor-table-rows">行数</label><div class="rich-image-editor__table-count-control"><button type="button" aria-label="减少一行" :disabled="insertMenu.rows <= 1" @click="adjustTableDraft('rows', -1)"><img :src="leftIcon" alt="" /></button><input id="rich-editor-table-rows" v-model.number="insertMenu.rows" type="number" min="1" max="30" required /><button type="button" aria-label="增加一行" :disabled="insertMenu.rows >= 30" @click="adjustTableDraft('rows', 1)"><img :src="rightIcon" alt="" /></button></div></div>
-          <div class="rich-image-editor__menu-field rich-image-editor__table-count"><label for="rich-editor-table-columns">列数</label><div class="rich-image-editor__table-count-control"><button type="button" aria-label="减少一列" :disabled="insertMenu.columns <= 1" @click="adjustTableDraft('columns', -1)"><img :src="leftIcon" alt="" /></button><input id="rich-editor-table-columns" v-model.number="insertMenu.columns" type="number" min="1" max="12" required /><button type="button" aria-label="增加一列" :disabled="insertMenu.columns >= 12" @click="adjustTableDraft('columns', 1)"><img :src="rightIcon" alt="" /></button></div></div>
+          <div class="rich-image-editor__menu-field rich-image-editor__table-count"><label for="rich-editor-table-rows">行数</label><div class="rich-image-editor__table-count-control"><button type="button" aria-label="减少一行" :disabled="insertMenu.rows <= 1" @click="adjustTableDraft('rows', -1)"><img :src="leftIcon" alt="" /></button><input id="rich-editor-table-rows" v-model.number="insertMenu.rows" type="number" min="1" required /><button type="button" aria-label="增加一行" @click="adjustTableDraft('rows', 1)"><img :src="rightIcon" alt="" /></button></div></div>
+          <div class="rich-image-editor__menu-field rich-image-editor__table-count"><label for="rich-editor-table-columns">列数</label><div class="rich-image-editor__table-count-control"><button type="button" aria-label="减少一列" :disabled="insertMenu.columns <= 1" @click="adjustTableDraft('columns', -1)"><img :src="leftIcon" alt="" /></button><input id="rich-editor-table-columns" v-model.number="insertMenu.columns" type="number" min="1" required /><button type="button" aria-label="增加一列" @click="adjustTableDraft('columns', 1)"><img :src="rightIcon" alt="" /></button></div></div>
           <label class="rich-image-editor__menu-field rich-image-editor__menu-field--checkbox"><input v-model="insertMenu.hasHeader" type="checkbox" @change="insertMenu.leftHeader = false" /> 首行作为表头</label>
           <label class="rich-image-editor__menu-field rich-image-editor__menu-field--checkbox"><input v-model="insertMenu.leftHeader" type="checkbox" @change="insertMenu.hasHeader = false" /> 首列作为表头</label>
           <div class="rich-image-editor__table-create-actions"><button type="button" @click="closeInsertMenu">取消</button><button type="submit">创建</button></div>
         </form>
         <template v-else>
           <button type="button" role="menuitem" @click="openTableDraft">创建表格</button>
+          <button type="button" role="menuitem" @click="createExample">创建例句</button>
           <button type="button" role="menuitem" @click="createQuote">创建引用区块</button>
           <button v-if="imagesEnabled" type="button" role="menuitem" @click="insertImageFromMenu">插入图片</button>
           <button v-if="imagesEnabled" type="button" role="menuitem" @click="insertGroupFromMenu">插入图片组</button>
@@ -2260,6 +2493,35 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 </template>
 
 <style scoped>
+.rich-image-editor :deep(.rich-image-editor__example) { box-sizing: border-box; max-width: 100%; margin: 10px 0; padding: 18px 22px; border: 1px solid #b9cdbb; border-radius: 18px; }
+.rich-image-editor :deep(.rich-image-editor__example-sentence) { margin: 20px 0 18px; font-size: 1.55em; line-height: 1.6; }
+.rich-image-editor :deep(.rich-image-editor__example-sentence rt) { display: block; color: #236039; font-size: .72em; font-weight: normal; line-height: 1.35; }
+.rich-image-editor :deep(.rich-image-editor__example-sentence ruby) { display: inline-flex; flex-direction: column-reverse; align-items: center; margin-right: .18em; vertical-align: bottom; white-space: nowrap; }
+.rich-image-editor :deep(.rich-image-editor__example-sentence rt .rt-pinyin) { font-size: 1em; }
+.rich-image-editor :deep(.rt-example-keyword) { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.rich-image-editor :deep(.rich-image-editor__example-keyword) { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.rich-image-editor :deep(.rich-image-editor__example-related) { margin-top: 14px; color: #425347; font-size: .9em; }
+.rich-image-editor :deep(.rich-image-editor__example-translation) { font-size: 1.35em; line-height: 1.6; }
+.rich-image-editor :deep(.rich-image-editor__example-supplement) { margin-top: 10px; white-space: pre-line; }
+.rich-image-editor :deep(.rich-image-editor__example--editing) { display: table; width: fit-content; max-width: 100%; padding: 0; border: 0; border-radius: 0; }
+.rich-image-editor :deep(.rich-image-editor__example--editing table) { width: auto; max-width: 100%; border: 1px solid #b9cdbb; border-radius: 7px; border-collapse: separate; border-spacing: 0; overflow: hidden; }
+.rich-image-editor :deep(.rich-image-editor__example--editing th), .rich-image-editor :deep(.rich-image-editor__example--editing td) { padding: 8px 10px; border-right: 1px solid #cbd9cd; border-bottom: 1px solid #cbd9cd; }
+.rich-image-editor :deep(.rich-image-editor__example--editing tr:last-child th), .rich-image-editor :deep(.rich-image-editor__example--editing tr:last-child td) { border-bottom: 0; }
+.rich-image-editor :deep(.rich-image-editor__example--editing td) { border-right: 0; }
+.rich-image-editor :deep(.rich-image-editor__example--editing th) { width: 1%; white-space: nowrap; font-weight: 600; background: #f5f8f5; }
+.rich-image-editor :deep(.rich-image-editor__example--editing [role="textbox"]) { min-width: 12em; max-width: 35em; min-height: 1.5em; outline: none; white-space: pre-wrap; }
+.rich-image-editor :deep(.rich-image-editor__example-actions) { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.rich-image-editor :deep(.rich-image-editor__example-actions button) { flex: none; white-space: nowrap; }
+.rich-image-editor :deep(.rich-image-editor__example-actions .rich-image-editor__example-issues) { margin-right: auto; }
+.rich-image-editor :deep(.rich-image-editor__example-actions .rich-image-editor__example-issues:empty) { display: none; }
+.rich-image-editor :deep(.rich-image-editor__example-done) { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 4px; }
+.rich-image-editor :deep(.rich-image-editor__example-done img) { width: 19px; height: 19px; }
+.rich-image-editor :deep(.rich-image-editor__example button) { margin: 5px; }
+.rich-image-editor :deep(.rich-image-editor__example-paste) { display: inline-flex; align-items: center; gap: 5px; }
+.rich-image-editor :deep(.rich-image-editor__example-paste img) { width: 18px; height: 18px; }
+.rich-image-editor :deep(.rich-image-editor__example-issues) { color: #a33; }
+.rich-image-editor :deep(.rich-image-editor__example-pinyin-row td) { display: flex; align-items: center; }
+.rich-image-editor :deep(.rich-image-editor__example-pinyin-row [role="textbox"]) { flex: 1; min-width: 0; }
 .rich-image-editor { width: 100%; }
 .rich-image-editor__file-input { position: absolute; width: 1px; height: 1px; padding: 0; opacity: 0; overflow: hidden; pointer-events: none; }
 .rich-image-editor__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; color: var(--color-text); font-weight: 600; }
@@ -2280,6 +2542,7 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 .rich-image-editor__format-bubble button:disabled { opacity: .35; cursor: default; }
 .rich-image-editor__workarea { min-width: 0; }
 .rich-image-editor__workarea > div { min-width: 0; }
+.rich-image-editor__plain-text { display: block; box-sizing: border-box; width: 100%; min-height: 320px; padding: 12px; border: 1px solid #cad8cc; border-radius: 4px; background: #fff; color: var(--color-text); font: inherit; line-height: 1.6; resize: vertical; }
 .rich-image-editor__insert-menu { position: fixed; z-index: 3000; display: grid; min-width: 168px; padding: 4px; border: 1px solid #d5d9d5; border-radius: 7px; background: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, .15); color: #252a31; font-size: 13px; line-height: 1.35; }
 .rich-image-editor__insert-menu button { min-height: 29px; padding: 5px 12px; border: 0; border-radius: 3px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .rich-image-editor__insert-menu:has(.rich-image-editor__quote-option) { max-height: min(390px, 75vh); overflow-y: auto; }
@@ -2289,6 +2552,8 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 .rich-image-editor__table-menu-layout { display: grid; grid-template-columns: minmax(200px, 1fr) 106px; }
 .rich-image-editor__table-menu-actions { display: grid; align-content: start; border-left: 1px solid #e2e8e3; }
 .rich-image-editor__table-menu-actions button { white-space: nowrap; }
+.rich-image-editor__table-menu-actions button, .rich-image-editor__insert-menu:has(> button img) > button { display: flex; align-items: center; gap: 8px; }
+.rich-image-editor__table-menu-actions button img, .rich-image-editor__insert-menu > button img { width: 15px; height: 15px; }
 .rich-image-editor__insert-menu button:hover, .rich-image-editor__insert-menu button:focus-visible { background: #edf3ee; }
 .rich-image-editor__insert-menu button:disabled { color: #9ca89e; cursor: default; }
 .rich-image-editor__menu-heading { display: flex; justify-content: space-between; gap: 12px; padding: 7px 12px 3px; color: #515b54; }
@@ -2311,6 +2576,9 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 .rich-image-editor button, .diary-image-viewer button { padding: 5px 10px; border: 1px solid #cad8cc; border-radius: 6px; background: #fff; color: var(--color-text); cursor: pointer; }
 .rich-image-editor :deep(.rich-image-editor__body) { box-sizing: border-box; min-height: 360px; padding: 14px; border: 1px solid #cad8cc; border-radius: 8px; background: #fff; color: #252a31; font-size: 17px; line-height: 1.8; overflow-wrap: anywhere; outline: none; counter-reset: rich-editor-ordered; }
 .rich-image-editor :deep(.rich-image-editor__body:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.rich-image-editor.rich-image-editor--embedded :deep(.rich-image-editor__body), .rich-image-editor.rich-image-editor--embedded .rich-image-editor__plain-text { min-height: 0; border: 1px solid #c8d2ca; border-radius: 10px; background: #fbfcfa; color: #203228; font: inherit; font-weight: 400; line-height: 1.6; }
+.rich-image-editor.rich-image-editor--embedded :deep(.rich-image-editor__body:focus), .rich-image-editor.rich-image-editor--embedded .rich-image-editor__plain-text:focus { border-color: #37744d; outline: none; box-shadow: 0 0 0 3px rgba(55, 116, 77, .11); }
+.rich-image-editor.rich-image-editor--embedded :deep(.rich-image-editor__body[contenteditable="false"]), .rich-image-editor.rich-image-editor--embedded .rich-image-editor__plain-text:disabled { color: #89958c; background: #f0f3f0; }
 .rich-image-editor :deep(.rich-image-editor__body .ProseMirror-gapcursor::after) { top: -1px; width: 0; height: 1.5em; border-top: 0; border-left: 2px solid #316ac5; }
 .rich-image-editor :deep(.rich-image-editor__body p) { margin: 0; min-height: 1.55em; }
 .rich-image-editor :deep(.rich-image-editor__body p[data-list-type]) { text-indent: 1.1em hanging; }
@@ -2332,18 +2600,13 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 .rich-image-editor :deep(.rich-image-editor__body .rt-blockquote-tag .rich-image-editor__table td) { border-color: color-mix(in srgb, var(--bq-accent) 45%, #3d4b40); background: #fff; }
 .rich-image-editor :deep(.rich-image-editor__body .rt-blockquote-tag .rich-image-editor__table[data-has-header="true"] tr:first-child td),
 .rich-image-editor :deep(.rich-image-editor__body .rt-blockquote-tag .rich-image-editor__table[data-left-header="true"] tr td:first-child) { background: var(--bq-bg); }
-.rich-image-editor :deep(.rich-image-editor__body .rt-blockquote-tag .rich-image-editor__table-add) { border-color: var(--bq-accent); background: var(--bq-accent); }
 .rich-image-editor :deep(.rich-image-editor__table-frame) { position: relative; box-sizing: border-box; width: 100%; max-width: 100%; margin: 12px 0; border: 1px solid #b9cdbb; border-radius: 8px; }
+.rich-image-editor :deep(.rich-image-editor__table-frame::before), .rich-image-editor :deep(.rich-image-editor__table-frame::after) { position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none; content: ''; }
+.rich-image-editor :deep(.rich-image-editor__table-frame::before) { opacity: var(--table-shadow-left, 0); box-shadow: inset 8px 0 9px -5px rgb(0 0 0 / 12%); }
+.rich-image-editor :deep(.rich-image-editor__table-frame::after) { opacity: var(--table-shadow-right, 0); box-shadow: inset -8px 0 9px -5px rgb(0 0 0 / 12%); }
 .rich-image-editor :deep(.rich-image-editor__table-frame--compact) { width: fit-content; }
 .rich-image-editor :deep(.rich-image-editor__table-scroll) { max-width: 100%; overflow-x: auto; border-radius: 7px; }
-.rich-image-editor :deep(.rich-image-editor__table-add) { position: absolute; z-index: 2; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 1px solid #417a51; border-radius: 50%; background: #417a51; opacity: 0; pointer-events: auto; transform: translate(-50%, -50%); }
-.rich-image-editor :deep(.rich-image-editor__table-add img) { display: block; width: 14px; height: 14px; }
-.rich-image-editor :deep(.rich-image-editor__table-add--column) { top: 50%; left: 100%; }
-.rich-image-editor :deep(.rich-image-editor__table-add--row) { top: 100%; left: 50%; }
-.rich-image-editor :deep(.rich-image-editor__table-frame:hover .rich-image-editor__table-add:not(:disabled)), .rich-image-editor :deep(.rich-image-editor__table-add:hover), .rich-image-editor :deep(.rich-image-editor__table-add:focus-visible) { opacity: 1; }
-.rich-image-editor :deep(.rich-image-editor__table-add:disabled) { display: none; }
-.rich-image-editor :deep(.rich-image-editor__table-frame.ProseMirror-selectednode), .rich-image-editor :deep(.rich-image-editor__table-frame--selected) { outline: 2px solid #316ac5; outline-offset: 2px; }
-.rich-image-editor :deep(.rich-image-editor__table-frame--menu-active) { outline: 2px solid var(--bq-accent, #316ac5); outline-offset: 2px; }
+.rich-image-editor :deep(.rich-image-editor__table-frame.ProseMirror-selectednode), .rich-image-editor :deep(.rich-image-editor__table-frame--selected), .rich-image-editor :deep(.rich-image-editor__table-frame--menu-active) { border-color: #417a51; outline: 2px solid #417a51; outline-offset: -2px; }
 .rich-image-editor :deep(.rich-image-editor__table-frame--selected *::selection), .rich-image-editor :deep(.rich-image-editor__table-frame.ProseMirror-selectednode *::selection) { color: inherit; background: transparent; }
 .rich-image-editor :deep(.rich-image-editor__table) { width: 100%; border-collapse: collapse; table-layout: auto; }
 .rich-image-editor :deep(.rich-image-editor__table--compact) { width: max-content; max-width: 100%; }

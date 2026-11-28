@@ -14,12 +14,7 @@ import languageIcon from '../../assets/icons/LanguageAndDialect/transfer_sc_tc.s
 import pronunciationIcon from '../../assets/icons/mode.svg'
 import soundIcon from '../../assets/icons/audio.svg'
 import calendarIcon from '../../assets/icons/calendar/book.svg'
-import bookmarkIcon from '../../assets/icons/calendar/bookmark.svg'
-import scIcon from '../../assets/icons/LanguageAndDialect/sc.svg'
-import tcIcon from '../../assets/icons/LanguageAndDialect/tc.svg'
 import pinyinIcon from '../../assets/icons/settings/pinyin.svg'
-import zhuyinIcon from '../../assets/icons/settings/zhuyin.svg'
-import listIcon from '../../assets/icons/settings/list.svg'
 import keyboardIcon from '../../assets/icons/pinyin/keyboard.svg'
 import questionIcon from '../../assets/icons/pinyin/question.svg'
 
@@ -34,23 +29,18 @@ const draggedDialectNotation = ref('')
 useHead({title: '设置｜豫章词'})
 
 const languageOptions = [
-  {value: 'sc', label: '简体中文', preview: '方言是我们听得见的历史', icon: scIcon},
-  {value: 'tc', label: '繁體中文', preview: '方言是我們聽得見的歷史', icon: tcIcon}
-]
-const editorLanguageOptions = [
-  {value: 'sc', label: '简体'},
-  {value: 'tc', label: '繁体'},
-  {value: 'pair', label: '简繁体对照'}
+  {value: 'sc', label: '简体中文', preview: '方言是我们听得见的历史'},
+  {value: 'tc', label: '繁體中文', preview: '方言是我們聽得見的歷史'}
 ]
 const mandarinOptions = [
-  {value: 'pinyin', label: '拼音', preview: 'yù zhāng', icon: pinyinIcon},
-  {value: 'zhuyin', label: '注音', preview: 'ㄩˋ ㄓㄤ', icon: zhuyinIcon},
-  {value: 'parallel', label: '并列', preview: 'yù zhāng / ㄩˋ ㄓㄤ', icon: listIcon}
+  {value: 'pinyin', label: '拼音', preview: 'yù zhāng'},
+  {value: 'zhuyin', label: '注音', preview: 'ㄩˋ ㄓㄤ'},
+  {value: 'parallel', label: '并列', preview: 'yù zhāng / ㄩˋ ㄓㄤ'}
 ]
 const dialectOptions = PINYIN_NOTATIONS
 const weekdayOptions = [
-  {value: 'weekday', label: '星期', preview: ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日'], icon: calendarIcon},
-  {value: 'youbi', label: '曜日', preview: ['月曜日', '火曜日', '水曜日', '木曜日', '金曜日', '土曜日', '日曜日'], icon: bookmarkIcon}
+  {value: 'weekday', label: '星期', preview: ['星期一', '星期二', '星期三', '星期四', '星期五', '星期六', '星期日']},
+  {value: 'youbi', label: '曜日', preview: ['月曜日', '火曜日', '水曜日', '木曜日', '金曜日', '土曜日', '日曜日']}
 ]
 
 const currentLanguage = computed(() => languageOptions.find(item => item.value === pendingLanguageStyle.value))
@@ -141,11 +131,9 @@ async function confirmLanguageStyle() {
         <div class="setting-row setting-row--stacked">
           <div class="setting-control setting-control--language">
             <div class="control-line">
-              <div class="segmented-control segmented-control--two" :style="{'--selected-index': pendingLanguageStyle === 'tc' ? 1 : 0}">
-                <span class="selection-indicator" aria-hidden="true"></span>
-                <label v-for="option in languageOptions" :key="option.value" :class="{selected: pendingLanguageStyle === option.value}">
+              <div class="radio-options">
+                <label v-for="option in languageOptions" :key="option.value">
                   <input v-model="pendingLanguageStyle" type="radio" name="language-style" :value="option.value">
-                  <span class="option-icon"><img :src="option.icon" alt=""></span>
                   <span>{{ option.label }}</span>
                 </label>
               </div>
@@ -165,11 +153,9 @@ async function confirmLanguageStyle() {
             <div class="setting-copy"><h3>普通话标注</h3></div>
             <div class="setting-control">
               <div class="control-line">
-              <div class="segmented-control segmented-control--three" :style="{'--selected-index': mandarinOptions.findIndex(item => item.value === settings.mandarinNotation)}">
-                <span class="selection-indicator" aria-hidden="true"></span>
-                <label v-for="option in mandarinOptions" :key="option.value" :class="{selected: settings.mandarinNotation === option.value}">
+              <div class="radio-options">
+                <label v-for="option in mandarinOptions" :key="option.value">
                   <input v-model="settings.mandarinNotation" type="radio" name="mandarin-notation" :value="option.value">
-                  <span class="option-icon"><img :class="option.iconClass" :src="option.icon" alt=""></span>
                   <span>{{ option.label }}</span>
                 </label>
               </div>
@@ -229,16 +215,13 @@ async function confirmLanguageStyle() {
             </button>
           </div>
           <div class="setting-row setting-row--stacked">
-            <div class="segmented-control segmented-control--two input-scheme-control" :style="{'--selected-index': accountSettings.lacKeyboardScheme === 'gon' ? 1 : 0}">
-              <span class="selection-indicator" aria-hidden="true"></span>
-              <label :class="{selected: accountSettings.lacKeyboardScheme === 'yzc'}">
+            <div class="radio-options input-scheme-control">
+              <label>
                 <input type="radio" name="input-scheme" :checked="accountSettings.lacKeyboardScheme === 'yzc'" :disabled="!isLoggedIn() || accountSettings.loading || accountSettings.saving" @change="setLacKeyboardScheme('yzc')">
-                <span class="option-icon input-scheme-icon">yzc</span>
                 <span>豫章词方案</span>
               </label>
-              <label :class="{selected: accountSettings.lacKeyboardScheme === 'gon'}">
+              <label>
                 <input type="radio" name="input-scheme" :checked="accountSettings.lacKeyboardScheme === 'gon'" :disabled="!isLoggedIn() || accountSettings.loading || accountSettings.saving" @change="setLacKeyboardScheme('gon')">
-                <span class="option-icon input-scheme-icon">gon</span>
                 <span>赣语输入法方案</span>
               </label>
             </div>
@@ -250,18 +233,6 @@ async function confirmLanguageStyle() {
           <div class="group-header">
             <span class="group-icon group-icon--amber"><img :src="calendarIcon" alt=""></span>
             <div><h2>通用设置</h2></div>
-          </div>
-          <div class="setting-row setting-row--stacked">
-            <div class="setting-copy"><h3>简繁文本框默认编辑语言</h3></div>
-            <div class="setting-control">
-              <div class="segmented-control segmented-control--three" :style="{'--selected-index': editorLanguageOptions.findIndex(item => item.value === settings.editorLanguage)}">
-                <span class="selection-indicator" aria-hidden="true"></span>
-                <label v-for="option in editorLanguageOptions" :key="option.value" :class="{selected: settings.editorLanguage === option.value}">
-                  <input v-model="settings.editorLanguage" type="radio" name="editor-language" :value="option.value">
-                  <span>{{ option.label }}</span>
-                </label>
-              </div>
-            </div>
           </div>
           <div class="setting-row setting-row--simple">
             <div class="setting-copy setting-copy--icon">
@@ -277,11 +248,10 @@ async function confirmLanguageStyle() {
             <div class="setting-copy"><h3>日历称呼</h3></div>
             <div class="setting-control setting-control--calendar">
               <div class="control-line">
-              <div class="segmented-control segmented-control--two" :style="{'--selected-index': settings.weekdayStyle === 'youbi' ? 1 : 0}">
-                <span class="selection-indicator" aria-hidden="true"></span>
-                <label v-for="option in weekdayOptions" :key="option.value" :class="{selected: settings.weekdayStyle === option.value}">
+              <div class="radio-options">
+                <label v-for="option in weekdayOptions" :key="option.value">
                   <input v-model="settings.weekdayStyle" type="radio" name="weekday-style" :value="option.value">
-                  <span class="option-icon"><img :src="option.icon" alt=""></span><span>{{ option.label }}</span>
+                  <span>{{ option.label }}</span>
                 </label>
               </div>
               <div class="inline-preview today-preview"><strong>{{ todayPreview }}</strong></div>
@@ -309,30 +279,23 @@ async function confirmLanguageStyle() {
 .home-button{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:6px 12px;border:1px solid #ccd3ce;border-radius:4px;color:#58615a;background:#f8f9f8;font-size:.875rem;text-decoration:none;white-space:nowrap;transition:background .18s ease,border-color .18s ease,color .18s ease}
 .home-button:hover{border-color:#9fb7a6;color:#27683d;background:#edf5ef}
 .control-line{display:flex;align-items:stretch;gap:12px}
-.control-line .segmented-control{flex:0 0 auto}
-.segmented-control{position:relative;padding:5px;isolation:isolate}
-.selection-indicator{position:absolute;z-index:0;top:5px;bottom:5px;left:5px;border:1px solid #cbd7ce;border-radius:6px;background:#fff;box-shadow:0 1px 4px rgba(26,44,31,.08);transition:transform .28s cubic-bezier(.22,1,.36,1)}
-.segmented-control--two .selection-indicator{width:calc((100% - 14px)/2);transform:translateX(calc(var(--selected-index)* (100% + 4px)))}
-.segmented-control--three .selection-indicator{width:calc((100% - 18px)/3);transform:translateX(calc(var(--selected-index)* (100% + 4px)))}
-.segmented-control label{z-index:1;min-height:42px;padding:6px 9px}
-.segmented-control label:hover{color:#4d5650;background:transparent}
-.segmented-control label.selected,.segmented-control label.selected:hover{border-color:transparent;color:#1d5c33;background:transparent;box-shadow:none}
+.radio-options{display:flex;align-items:center;flex-wrap:wrap;gap:12px 22px;min-height:40px}
+.radio-options label{display:inline-flex;align-items:center;gap:9px;min-height:36px;padding:2px 4px;color:#344b3a;font-size:1rem;cursor:pointer}
+.radio-options input{width:20px;height:20px;flex:0 0 20px;margin:0;accent-color:#315e40;cursor:pointer}
+.radio-options input:focus-visible{outline:2px solid #315e40;outline-offset:3px}
+.radio-options label:has(input:disabled){color:#858d87;cursor:not-allowed}
+.radio-options input:disabled{cursor:not-allowed}
 .control-line .inline-preview{flex:1;justify-content:center;min-width:180px;margin-top:0;border-left:0;border-radius:6px}
 .save-button{display:block;margin:12px 0 0 auto;padding:8px 15px;border:0;border-radius:6px;color:#fff;background:#2e7245;font-size:.82rem;font-weight:600;cursor:pointer;transition:background .18s ease}
 .save-button:disabled{color:#929994;background:#e5e9e6;cursor:not-allowed}
 .setting-row--simple{grid-template-columns:1fr auto}
 .setting-control--calendar{max-width:none}
-.setting-control--language .segmented-control,.setting-control--calendar .segmented-control{width:360px}
-.setting-control .segmented-control--three{width:520px}
-.segmented-control label{font-size:1rem}
-.option-icon{width:32px;height:32px;flex-basis:32px}
-.option-icon img{width:23px;height:23px}
 .control-line .inline-preview{flex:0 1 250px;width:250px;min-width:150px}
 .control-line .inline-preview strong{font-size:1rem}
 .settings-content{width:min(920px,100%);margin:0 auto}
 .page-header{width:min(920px,100%);margin-left:auto;margin-right:auto}
 .control-line .inline-preview{margin-left:auto;justify-content:flex-end;text-align:right}
-@media(max-width:680px){.control-line{display:grid;grid-template-columns:1fr}.setting-control--language .segmented-control,.setting-control--calendar .segmented-control,.setting-control .segmented-control--three{width:auto}.segmented-control--three{grid-template-columns:repeat(3,minmax(0,1fr))}.control-line .inline-preview{width:auto;min-width:0;margin-left:0;justify-content:flex-end;text-align:right}.save-button{width:100%;min-height:40px}.setting-row--simple{grid-template-columns:1fr auto}}
+@media(max-width:680px){.control-line{display:grid;grid-template-columns:1fr}.control-line .inline-preview{width:auto;min-width:0;margin-left:0;justify-content:flex-end;text-align:right}.save-button{width:100%;min-height:40px}.setting-row--simple{grid-template-columns:1fr auto}}
 .pinyin-block-preview{min-width:0}
 .dialect-selector{display:grid;gap:10px}.dialect-options--active .dialect-option{justify-content:flex-start;padding-left:9px;cursor:grab;transition:opacity .15s ease,background .15s ease}.dialect-options--active .dialect-option:active{cursor:grabbing}.dialect-options--active .dialect-option.dragging{opacity:.45;background:#edf5ef}.drag-handle{width:22px;flex:0 0 22px;color:#9aa39c;font-size:1.2rem;line-height:1;text-align:center}.dialect-option-copy{display:flex;align-items:baseline;gap:7px;min-width:0;flex:1}.dialect-option-copy strong{color:#343c36;font-size:.86rem;line-height:1.35}.dialect-option-copy small{color:#858d87;font-size:.72rem;white-space:nowrap}.notation-action{display:grid;place-items:center;width:32px;height:32px;flex:0 0 32px;padding:0;border:1px solid transparent;border-radius:6px;background:transparent;font-size:1.25rem;line-height:1;cursor:pointer;transition:.15s ease}.notation-action--remove{color:#8b615f}.notation-action--remove:hover:not(:disabled){border-color:#e2cfcd;background:#fbf1f0}.notation-action--remove:disabled{color:#c8cdca;cursor:not-allowed}.notation-action--add{color:#276c3e}.notation-action--add:hover{border-color:#c9ddcf;background:#edf6f0}.dialect-disabled{overflow:hidden;border:1px solid #d8ddda;border-radius:7px;background:#eef0ef}.dialect-disabled>p{margin:0;padding:8px 12px;border-bottom:1px solid #dadddb;color:#858c87;font-size:.72rem;font-weight:600}.dialect-option--disabled{justify-content:flex-start;min-height:48px;padding-left:13px;background:transparent}.dialect-option--disabled+.dialect-option--disabled{border-top:1px solid #dadddb}.dialect-option--disabled .dialect-option-copy strong{color:#818984}.dialect-disabled--empty{display:none}
 .preview-popup{overflow:hidden;border:1px solid #dfe4e0;border-radius:8px;background:#fff}
@@ -346,13 +309,10 @@ async function confirmLanguageStyle() {
 .input-method-help{display:grid;place-items:center;width:30px;height:30px;padding:3px;border:0;border-radius:50%;background:transparent;cursor:pointer}
 .input-method-help img{display:block;width:22px;height:22px}
 .input-method-help:focus-visible{outline:2px solid #1e5721;outline-offset:2px}
-.input-scheme-control{box-sizing:border-box;width:min(440px,100%)}
-.input-scheme-control label{gap:6px;padding-right:14px;padding-left:14px;font-size:.9rem;white-space:nowrap}
-.input-scheme-control label:has(input:disabled){cursor:not-allowed}
-.input-scheme-icon{font-family:'Cambria',serif;font-size:1rem;font-weight:600;line-height:1}
+.input-scheme-control{box-sizing:border-box}
 .input-method-status{margin:0;color:#858d87;font-size:.82rem}
 .language-confirm-message{margin:0;line-height:1.7}
 .modal-cancel-button,.modal-confirm-button{min-height:36px;padding:7px 16px;border:1px solid #b8cdbd;border-radius:6px;background:#fff;color:#1e5721;font-size:.88rem;cursor:pointer}
 .modal-confirm-button{border-color:#1e5721;background:#1e5721;color:#fff}
-@media(max-width:560px){.settings-page{padding-top:12px}.input-scheme-control label{gap:4px;padding:6px 3px;font-size:.78rem}.input-scheme-icon{width:27px;height:27px;flex-basis:27px;font-size:.85rem}}
+@media(max-width:560px){.settings-page{padding-top:12px}}
 </style>

@@ -1,13 +1,19 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import ScTcEditorLab from '../../../components/Text/ScTcEditorLab.vue'
 import { request } from '../../../services/request.js'
-import { useUserSettings } from '../../../utils/userSettings.js'
+import { saveUserSettings, useUserSettings } from '../../../utils/userSettings.js'
 
 const route = useRoute()
 const dialect = computed(() => String(route.params.dialect))
 const settings = useUserSettings()
+const editorLanguageOptions = [
+  { value: 'sc', label: '简体' },
+  { value: 'tc', label: '繁体' },
+  { value: 'pair', label: '简繁体对照' }
+]
+watch(() => settings.editorLanguage, () => saveUserSettings({ ...settings, dialectNotations: [...settings.dialectNotations] }))
 const sizes = [
   { value: 'large', label: '大' },
   { value: 'middle', label: '中' },
@@ -16,32 +22,14 @@ const sizes = [
 ]
 const pair = ref({ sc: '', tc: '' })
 const size = ref('large')
-const width = ref(100)
 const editor = ref(null)
 const busy = ref(false)
 const notice = ref('')
 const error = ref('')
-const readString = ref(null)
 const currentJson = computed(() => JSON.stringify(pair.value, null, 2))
-const readJson = computed(() => {
-  if (readString.value == null) return '暂无读取数据'
-  try { return JSON.stringify(JSON.parse(readString.value), null, 2) }
-  catch { return readString.value }
-})
 
 function setPair(value) {
   pair.value = value
-}
-
-async function read() {
-  busy.value = true; error.value = ''; notice.value = ''
-  try {
-    const stored = await request('/api/edit/sc-tc-lab')
-    readString.value = stored ?? null
-    setPair(stored ? JSON.parse(stored) : { sc: '', tc: '' })
-    notice.value = stored ? '已读取测试数据' : '尚无测试数据，已清空编辑框'
-  } catch (e) { error.value = e.message }
-  finally { busy.value = false }
 }
 
 async function write() {
@@ -56,19 +44,23 @@ async function write() {
   finally { busy.value = false }
 }
 
-read()
 </script>
 
 <template>
   <main class="sc-tc-lab">
     <header class="lab-header">
-      <div><h1>简繁转换框试验</h1><p>大、中在电脑端分别显示 12 行、7 行，手机端显示 5 行、3 行。小·词语的简繁输入并排，按钮直接放在右侧；小·句子在电脑端单行输入，手机端保留几行高度，不能输入换行。拖动滑块可调整外层宽度。</p>
-        <p>小·词语直接显示操作按钮；其他尺寸展开后可预览、同步、恢复或清空。按住预览按钮或在框上按住 F2 可暂时查看；Ctrl/⌘+Enter 可同步。</p></div>
+      <div><h1>简繁转换框试验</h1><p>Ctrl/⌘+Enter 可同步</p></div>
     </header>
     <div class="lab-toolbar">
-      <span>当前编辑语言：{{ settings.editorLanguage === 'sc' ? '简体' : settings.editorLanguage === 'tc' ? '繁体' : '简繁体对照' }}</span>
+      <fieldset class="lab-language"><legend>简繁文本框默认编辑语言</legend>
+        <div class="lab-language-options">
+          <label v-for="option in editorLanguageOptions" :key="option.value">
+            <input v-model="settings.editorLanguage" type="radio" name="editor-language" :value="option.value">
+            <span>{{ option.label }}</span>
+          </label>
+        </div>
+      </fieldset>
       <div class="lab-actions">
-        <button type="button" :disabled="busy" @click="read">读取</button>
         <button type="button" class="primary" :disabled="busy" @click="write">{{ busy ? '处理中…' : '写入' }}</button>
       </div>
     </div>
@@ -77,18 +69,12 @@ read()
         <button v-for="item in sizes" :key="item.value" type="button" :class="{ active: size === item.value }"
                 :aria-pressed="size === item.value" @click="size = item.value">{{ item.label }}</button>
       </div></fieldset>
-      <fieldset class="lab-mode lab-width"><legend>测试宽度</legend>
-        <div class="lab-width__control">
-          <input id="sc-tc-test-width" v-model.number="width" type="range" min="30" max="100" step="1" aria-label="测试宽度" />
-          <output for="sc-tc-test-width">{{ width }}%</output>
-        </div>
-      </fieldset>
     </div>
     <p v-if="notice" role="status">{{ notice }}</p>
     <p v-if="error" class="lab-error" role="alert">{{ error }}</p>
     <section class="lab-section lab-stage">
-      <div class="lab-section-heading"><h2>编辑框</h2><span>{{ sizes.find(item => item.value === size)?.label }} · {{ width }}%</span></div>
-      <div class="lab-stage__frame" :style="{ width: `${width}%` }"><ScTcEditorLab ref="editor" :pair="pair" :dialect="dialect" :layout="size"
+      <div class="lab-section-heading"><h2>编辑框</h2></div>
+      <div class="lab-stage__frame"><ScTcEditorLab ref="editor" :pair="pair" :dialect="dialect" :layout="size"
                      @update:pair="setPair" />
       </div>
     </section>
@@ -96,7 +82,6 @@ read()
       <div class="lab-section-heading"><h2>JSON 数据</h2></div>
       <div class="lab-raw-grid">
         <div class="lab-raw-group"><h3>当前字符串</h3><pre>{{ currentJson }}</pre></div>
-        <div class="lab-raw-group"><h3>读取字符串</h3><pre>{{ readJson }}</pre></div>
       </div>
     </section>
   </main>
@@ -107,16 +92,18 @@ read()
 .lab-header h1 { margin: 0; font-size: clamp(1.7rem, 3vw, 2.2rem); }
 .lab-header p { margin: 8px 0 0; color: #637267; }
 .lab-toolbar { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 18px; margin: 28px 0 22px; padding: 18px 20px; border: 1px solid #d8ded9; border-radius: 14px; background: #f8faf7; }
+.lab-language { min-width: 0; margin: 0; padding: 0; border: 0; color: #445b4b; }
+.lab-language legend { margin-bottom: 10px; padding: 0; font-size: .85rem; font-weight: 650; }
+.lab-language-options { display: flex; flex-wrap: wrap; gap: 12px 22px; }
+.lab-language-options label { display: inline-flex; align-items: center; gap: 9px; min-height: 36px; padding: 2px 4px; color: #344b3a; cursor: pointer; }
+.lab-language-options input { width: 20px; height: 20px; margin: 0; accent-color: #315e40; cursor: pointer; }
+.lab-language-options input:focus-visible { outline: 2px solid #315e40; outline-offset: 3px; }
 .lab-variants { display: flex; flex-wrap: wrap; gap: 22px; padding: 4px 2px; }
 .lab-mode { margin: 0; padding: 0; border: 0; font-size: .85rem; font-weight: 650; color: #445b4b; }
 .lab-mode legend { margin-bottom: 7px; padding: 0; }
 .lab-mode-options { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; border: 1px solid #c8d2ca; border-radius: 10px; background: #edf2ed; }
 .lab-mode-options button { border: 0; border-radius: 7px; background: transparent; color: #526456; padding: 8px 12px; font: inherit; cursor: pointer; }
 .lab-mode-options button.active { background: white; color: #285a3b; box-shadow: 0 1px 5px rgba(26, 52, 34, .12); }
-.lab-width { min-width: min(280px, 100%); }
-.lab-width__control { display: flex; align-items: center; gap: 12px; }
-.lab-width__control input { flex: 1; min-width: 0; accent-color: #315e40; cursor: pointer; }
-.lab-width__control output { min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
 .lab-actions { display: flex; gap: 9px; flex-wrap: wrap; }
 .lab-actions button { border: 1px solid #b9c9bc; border-radius: 8px; background: white; color: #315e40; padding: 9px 18px; font-weight: 600; cursor: pointer; }
 .lab-actions button.primary { background: #315e40; color: white; border-color: #315e40; }
@@ -124,7 +111,6 @@ read()
 .lab-section { margin-top: 32px; }
 .lab-section-heading { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }
 .lab-section-heading h2 { margin: 0; font-size: 1.18rem; }
-.lab-section-heading span { color: #738176; font-size: .85rem; }
 .lab-stage { overflow: visible; }
 .lab-stage__frame { box-sizing: border-box; min-width: min(280px, 100%); max-width: 100%; margin: 0 auto; }
 .lab-error { color: #b42318; }

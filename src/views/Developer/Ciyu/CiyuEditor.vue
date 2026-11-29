@@ -382,14 +382,9 @@ onMounted(() => {
 
     </div>
     <div v-if="openedRichItem && richDraft" class="rich-modal-backdrop" @pointerdown.self="closeRich" @keydown.esc="closeRich">
-      <section class="rich-modal" role="dialog" aria-modal="true" :aria-label="t(`ciyu_editor.${openedRichItem.field === 'note' ? 'notes' : 'meanings'}`)">
-        <header class="rich-modal__header">
-          <h2>{{ t(`ciyu_editor.${openedRichItem.field === 'note' ? 'notes' : 'meanings'}`) }}</h2>
-          <button type="button" aria-label="关闭" @click="closeRich">×</button>
-        </header>
+      <section class="rich-modal rich-modal--editor" role="dialog" aria-modal="true" :aria-label="t(`ciyu_editor.${openedRichItem.field === 'note' ? 'notes' : 'meanings'}`)">
         <ScTcEditorLab :ref="setRichEditor" :pair="richDraft" :dialect="dialect.toString()" layout="large" :dialect-pinyin-preview="true"
                        @update:pair="richDraft = $event" />
-        <footer class="rich-modal__footer"><button type="button" @click="closeRich">完成</button></footer>
       </section>
     </div>
     <div v-if="openedSimilar && similarDraft" class="rich-modal-backdrop" @pointerdown.self="closeSimilar" @keydown.esc="closeSimilar">
@@ -462,11 +457,14 @@ onMounted(() => {
 .similar-modal label > :deep(.lab-editor) { width: 100%; }
 .rich-modal-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 18px; background: #15281a80; }
 .rich-modal { box-sizing: border-box; width: min(1080px, 100%); max-height: min(90vh, 900px); overflow: auto; padding: 28px; border-radius: 16px; background: #fff; box-shadow: 0 18px 50px #1126184d; }
+.rich-modal--editor { width: min(1800px, 100%); max-height: 94dvh; padding: 0; background: transparent; box-shadow: none; scrollbar-width: none; }
+.rich-modal--editor::-webkit-scrollbar { display: none; }
 .rich-modal__header, .rich-modal__footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .rich-modal__header { margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid #dfe8e1; }
 .rich-modal__header h2 { margin: 0; color: #34495e; font-size: 21px; }
 .rich-modal__header button { border: 0; background: transparent; font-size: 25px; cursor: pointer; }
 .rich-modal :deep(.lab-editor) { padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+.rich-modal--editor :deep(.lab-editor) { padding: 24px; border: 1px solid #d8ded9; border-radius: 16px; box-shadow: 0 18px 50px #1126184d; }
 .rich-modal__footer { margin-top: 20px; padding-top: 14px; border-top: 1px solid #e0e9e2; }
 .rich-modal__footer button { padding: 7px 11px; border: 1px solid #b7d1bc; border-radius: 7px; background: #f5faf5; color: #326d3b; cursor: pointer; }
 .pinyin-input-row { display: grid; grid-template-columns: minmax(0,1fr) 18px minmax(120px,.6fr); }
@@ -489,6 +487,8 @@ onMounted(() => {
   .array-item:not(.pinyin-input-row) { align-items: stretch; flex-direction: column; }
   .rich-item { grid-template-columns: minmax(0, 1fr); }
   .rich-modal { padding: 18px; }
+  .rich-modal--editor { padding: 0; }
+  .rich-modal--editor :deep(.lab-editor) { padding: 18px; }
   .similar-modal { width: 100%; max-height: 90dvh; gap: 12px; }
   .similar-modal label > .middle-input { width: 100%; }
   .pinyin-input-row { grid-template-columns: minmax(0,1fr) 18px minmax(90px,.6fr); }

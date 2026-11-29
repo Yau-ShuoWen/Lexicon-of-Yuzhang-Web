@@ -12,6 +12,8 @@ import { dropPoint } from '@tiptap/pm/transform'
 import { closeHistory } from '@tiptap/pm/history'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { request } from '../../services/request.js'
+import { formatRichText } from '../../utils/textFormatter.js'
+import { getRouteContext } from '../../utils/richText/inline.js'
 import closeIcon from '../../assets/icons/close.svg'
 import downloadIcon from '../../assets/icons/download.svg'
 import zoomInIcon from '../../assets/icons/zoom-in.svg'
@@ -41,9 +43,167 @@ const props = defineProps({
   embedded: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
   localImages: { type: Boolean, default: false },
-  images: { type: Object, default: () => ({}) }
+  images: { type: Object, default: () => ({}) },
+  pinyinInputEnabled: { type: Boolean, default: false },
+  dialectPinyinPreview: { type: Boolean, default: false },
+  pinyinLanguage: { type: String, default: '' },
+  pinyinDialect: { type: String, default: '' }
 })
 const emit = defineEmits(['update:modelValue', 'upload-state-change', 'image-added'])
+const pinyinDraft = ref(null)
+const pinyinInput = ref(null)
+const pinyinAnchor = shallowRef(null)
+const pinyinPreview = ref('')
+const pinyinPreviewSource = ref('')
+let pinyinPreviewVersion = 0
+let pinyinFocusPending = false
+let pinyinExitTimer = null
+function checkPinyinExit() {
+  if (!pinyinDraft.value || pinyinFocusPending) return
+  clearTimeout(pinyinExitTimer)
+  pinyinExitTimer = setTimeout(() => {
+    if (pinyinDraft.value && !pinyinFocusPending && document.activeElement !== pinyinInput.value) finishPinyinInput()
+  }, 0)
+}
+watch(() => [pinyinDraft.value?.text, props.dialectPinyinPreview], async () => {
+  const version = ++pinyinPreviewVersion
+  if (!pinyinDraft.value?.text) { pinyinPreview.value = ''; pinyinPreviewSource.value = ''; return }
+  const raw = pinyinDraft.value.text
+  const text = `[${raw}]`
+  if (!props.dialectPinyinPreview) { pinyinPreview.value = formatRichText(text); pinyinPreviewSource.value = raw; return }
+  try {
+    if (raw !== pinyinDraft.value.originalValue)
+      await new Promise(resolve => setTimeout(resolve, 250))
+    if (version !== pinyinPreviewVersion) return
+    const route = getRouteContext()
+    const language = props.pinyinLanguage || route.language
+    const dialect = props.pinyinDialect || route.dialect
+    const result = await request(`/api/proofread/check/${language}/${dialect}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ text })
+    })
+    if (version === pinyinPreviewVersion) { pinyinPreview.value = formatRichText(result.right || text); pinyinPreviewSource.value = raw }
+  } catch { if (version === pinyinPreviewVersion) { pinyinPreview.value = ''; pinyinPreviewSource.value = '' } }
+})
+async function refreshCommittedPinyin(position, value) {
+  if (!props.dialectPinyinPreview || !value) return
+  try {
+    const route = getRouteContext()
+    const language = props.pinyinLanguage || route.language
+    const dialect = props.pinyinDialect || route.dialect
+    const result = await request(`/api/proofread/check/${language}/${dialect}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ text: `[${value}]` })
+    })
+    if (!props.dialectPinyinPreview) return
+    const node = editor.value?.state.doc.nodeAt(position)
+    if (node?.type.name === 'editorPinyin' && node.attrs.value === value)
+      editor.value.view.dispatch(editor.value.state.tr.setNodeMarkup(position, undefined,
+        { ...node.attrs, preview: formatRichText(result.right || `[${value}]`) }))
+  } catch { /* 保留当前可见内容，下一次编辑仍可重试。 */ }
+}
+function refreshPinyinDocument() {
+  const instance = editor.value
+  if (!instance || !props.pinyinInputEnabled) return
+  const tokens = []
+  instance.state.doc.descendants((node, position) => {
+    if (node.type.name === 'editorPinyin' && position !== pinyinDraft.value?.position)
+      tokens.push({ position, value: node.attrs.value, preview: node.attrs.preview })
+  })
+  if (props.dialectPinyinPreview) {
+    for (const token of tokens) refreshCommittedPinyin(token.position, token.value)
+  } else {
+    const tr = instance.state.tr
+    for (const token of tokens) {
+      const preview = token.value ? formatRichText(`[${token.value}]`) : '&nbsp;'
+      if (token.preview !== preview) tr.setNodeMarkup(token.position, undefined, { value: token.value, preview })
+    }
+    if (tr.steps.length) instance.view.dispatch(tr)
+  }
+}
+function finishPinyinInput() {
+  clearTimeout(pinyinExitTimer)
+  const draft = pinyinDraft.value
+  pinyinDraft.value = null
+  pinyinAnchor.value = null
+  if (!draft || !editor.value) return
+  const value = /^[A-Za-z0-9 ]*$/.test(draft.text) ? draft.text : (draft.originalValue || '')
+  const node = editor.value.state.doc.nodeAt(draft.position)
+  const resolvedPreview = pinyinPreviewSource.value === value && pinyinPreview.value ? pinyinPreview.value : ''
+  const preview = value === draft.originalValue && draft.originalPreview
+    ? draft.originalPreview : resolvedPreview || (value ? formatRichText(`[${value}]`) : '&nbsp;')
+  if (node?.type.name === 'editorPinyin') editor.value.view.dispatch(editor.value.state.tr.setNodeMarkup(draft.position, undefined, {
+    value, preview
+  }))
+  else editor.value.view.dispatch(editor.value.state.tr.setMeta('pinyin-edit-end', true))
+  if (node?.type.name === 'editorPinyin' && value !== draft.originalValue && !resolvedPreview)
+    refreshCommittedPinyin(draft.position, value)
+}
+function updatePinyinInput(event) {
+  const draft = pinyinDraft.value
+  if (!draft || !editor.value || !/^[A-Za-z0-9 ]*$/.test(draft.text)) return
+  const node = editor.value.state.doc.nodeAt(draft.position)
+  if (node?.type.name !== 'editorPinyin') return
+  const input = event.target
+  const tokenRect = editor.value.view.nodeDOM(draft.position)?.getBoundingClientRect()
+  const inputRect = input.getBoundingClientRect()
+  const style = getComputedStyle(input)
+  const measure = document.createElement('canvas').getContext('2d')
+  measure.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+  const textWidth = measure.measureText(draft.text).width
+  const inputWidth = Math.max(2, Math.ceil(textWidth) + 2)
+  draft.inputWidth = inputWidth
+  const closingBracketWidth = input.nextElementSibling?.getBoundingClientRect().width || 0
+  const width = Math.max(1, (inputRect.left - (tokenRect?.left ?? inputRect.left))
+    + Math.min(inputWidth, window.innerWidth * .65, 500) + closingBracketWidth)
+  const resized = Math.abs(width - draft.slotWidth) > 1
+  if (resized) draft.slotWidth = width
+  if (node.attrs.value !== draft.text) editor.value.view.dispatch(editor.value.state.tr.setNodeMarkup(draft.position, undefined, { ...node.attrs, value: draft.text }))
+  else if (resized) editor.value.view.dispatch(editor.value.state.tr.setMeta('pinyin-resize', true))
+}
+function focusPinyinInput() {
+  pinyinFocusPending = true
+  nextTick(() => {
+    const input = pinyinInput.value
+    input?.focus({ preventScroll: true })
+    pinyinFocusPending = false
+    if (input) updatePinyinInput({ target: input })
+    checkPinyinExit()
+  })
+}
+function leavePinyinInput(event) {
+  if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return
+  const input = event.target
+  if (event.key === 'ArrowLeft' && input.selectionStart !== 0) return
+  if (event.key === 'ArrowRight' && input.selectionEnd !== input.value.length) return
+  const position = pinyinDraft.value?.position
+  event.preventDefault()
+  finishPinyinInput()
+  if (position == null || !editor.value) return
+  editor.value.commands.setTextSelection(position + (event.key === 'ArrowRight' ? 1 : 0))
+  editor.value.commands.focus()
+}
+function openPinyinToken(view, position) {
+  if (pinyinDraft.value && pinyinDraft.value.position !== position) finishPinyinInput()
+  const node = view.state.doc.nodeAt(position)
+  if (node?.type.name !== 'editorPinyin') return false
+  const slotWidth = view.nodeDOM(position)?.getBoundingClientRect().width || 1
+  formatBubble.value = null
+  closeInsertMenu()
+  pinyinDraft.value = { text: node.attrs.value, originalValue: node.attrs.value,
+    originalPreview: node.attrs.preview, position, slotWidth }
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, position)))
+  focusPinyinInput()
+  return true
+}
+function editPinyinToken(view, event) {
+  const token = event.target.closest?.('[data-editor-pinyin]')
+  if (!token || !view.dom.contains(token)) return false
+  const position = view.posAtDOM(token.parentNode, [...token.parentNode.childNodes].indexOf(token))
+  if (!openPinyinToken(view, position)) return false
+  event.preventDefault()
+  return true
+}
 // 旧版本数字 ID 仅兼容读取；新图片使用非连续的 UUID 标识。
 const picturePattern = /^\{p (?:(.*?)=>)?([1-9][0-9]*|[0-9a-f-]{36})(?:~([0-9]{2,3}))?}$/
 const embeddedPicturePattern = /\{p (?:(?:[^{}\r\n]*?)=>)?(?:[1-9][0-9]*|[0-9a-f-]{36})(?:~[0-9]{2,3})?}/g
@@ -362,7 +522,7 @@ function parseEmbeddedText(line) {
   const content = []
   let offset = 0
   for (const match of props.imagesEnabled ? line.matchAll(embeddedElementPattern) : []) {
-    if (match.index > offset) content.push(...parseRichEditorText(line.slice(offset, match.index)))
+    if (match.index > offset) content.push(...parseRichEditorText(line.slice(offset, match.index), props.pinyinInputEnabled))
     if (match[0].startsWith('{pg ')) {
       const members = [...match[0].slice(4, -1).matchAll(embeddedPicturePattern)].map(member => pictureToDocument(member[0])).filter(Boolean)
       content.push({ type: 'imageGroup', attrs: { groupKey: crypto.randomUUID() }, content: members })
@@ -372,7 +532,7 @@ function parseEmbeddedText(line) {
     }
     offset = match.index + match[0].length
   }
-  if (offset < line.length) content.push(...parseRichEditorText(line.slice(offset)))
+  if (offset < line.length) content.push(...parseRichEditorText(line.slice(offset), props.pinyinInputEnabled))
   return content
 }
 function toDocument(value) {
@@ -421,6 +581,7 @@ function textOf(node) {
   if (node.type === 'listMarker') return node.attrs?.listType === 'bullet' ? '- ' : '+ '
   if (node.type === 'text') return serializeRichEditorText(node)
   if (node.type === 'formatBoundary') return serializeRichEditorText(node)
+  if (node.type === 'editorPinyin') return `[${node.attrs?.value || ''}]`
   if (node.type === 'hardBreak') return '\n'
   if (node.type === 'image') {
     const id = String(node.attrs?.imageId || '')
@@ -897,6 +1058,14 @@ function splitOrMergeFormattedLine(view, event) {
   return false
 }
 function handleFormattedKeyDown(view, event) {
+  if (props.pinyinInputEnabled && view.state.selection.empty && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+    const selection = view.state.selection
+    const node = event.key === 'ArrowRight' ? selection.$from.nodeAfter : selection.$from.nodeBefore
+    if (node?.type.name === 'editorPinyin') {
+      event.preventDefault()
+      return openPinyinToken(view, event.key === 'ArrowRight' ? selection.from : selection.from - node.nodeSize)
+    }
+  }
   if ((event.key === 'Delete' || event.key === 'Backspace')
     && view.state.selection instanceof NodeSelection
     && view.state.selection.node.type.name === 'editorTable') {
@@ -1088,6 +1257,7 @@ function openExampleMenu(position, value, x, y) {
     y: Math.max(8, Math.min(y, window.innerHeight - 120)) }
 }
 function onEditorContextMenu(view, event) {
+  if (pinyinDraft.value) return false
   if (event.target.closest?.('.rich-image-editor__picture, .rich-image-editor__group')) return false
   if (isMobile && !view.state.selection.empty) {
     event.preventDefault()
@@ -1888,6 +2058,34 @@ const ListMarker = Node.create({
   }
 })
 
+const EditorPinyin = Node.create({
+  name: 'editorPinyin', group: 'inline', inline: true, atom: true, selectable: false,
+  addAttributes() { return {
+    value: { default: '', parseHTML: element => element.getAttribute('data-editor-pinyin') },
+    preview: { default: '' }
+  } },
+  parseHTML() { return [{ tag: 'span[data-editor-pinyin]' }] },
+  renderHTML({ node }) { return ['span', { 'data-editor-pinyin': node.attrs.value,
+    class: 'rich-image-editor__pinyin-token', contenteditable: 'false' }, node.attrs.value] },
+  addNodeView() { return ({ node }) => {
+    const dom = document.createElement('span')
+    dom.className = 'rich-image-editor__pinyin-token'
+    dom.contentEditable = 'false'
+    dom.dataset.editorPinyin = node.attrs.value
+    dom.innerHTML = node.attrs.value
+      ? node.attrs.preview || formatRichText(`[${node.attrs.value}]`)
+      : '<span class="rich-image-editor__pinyin-empty">[]</span>'
+    return { dom, update(updated) {
+      if (updated.type !== node.type) return false
+      dom.dataset.editorPinyin = updated.attrs.value
+      dom.innerHTML = updated.attrs.value
+        ? updated.attrs.preview || formatRichText(`[${updated.attrs.value}]`)
+        : '<span class="rich-image-editor__pinyin-empty">[]</span>'
+      return true
+    } }
+  } }
+})
+
 const FormatBoundary = Node.create({
   name: 'formatBoundary',
   group: 'inline',
@@ -2251,11 +2449,23 @@ onMounted(() => {
       heading: false, horizontalRule: false, italic: false, link: false,
       listItem: false, listKeymap: false, orderedList: false, strike: false,
       underline: false, trailingNode: false, paragraph: false
-    }), EditorParagraph, EditorQuote, QuoteTitle, EditorTable, EditorTableRow, EditorTableCell, EditorExample, ListMarker, RichFormat, RichComment, FormatBoundary, ...(props.imagesEnabled ? [DiaryImageGroup, DiaryImage.configure({ inline: true })] : [])],
+    }), EditorParagraph, EditorQuote, QuoteTitle, EditorTable, EditorTableRow, EditorTableCell, EditorExample, ListMarker, RichFormat, RichComment, FormatBoundary, EditorPinyin, ...(props.imagesEnabled ? [DiaryImageGroup, DiaryImage.configure({ inline: true })] : [])],
     editorProps: {
       attributes: { class: 'rich-image-editor__body', 'aria-label': props.placeholder, spellcheck: 'false' },
       decorations: state => {
         const selected = []
+        if (pinyinDraft.value) {
+          selected.push(Decoration.node(pinyinDraft.value.position, pinyinDraft.value.position + 1,
+            { class: 'rich-image-editor__pinyin-token--editing', style: `width:${pinyinDraft.value.slotWidth}px;display:inline-block` }))
+          selected.push(Decoration.widget(pinyinDraft.value.position, () => {
+          const anchor = document.createElement('span')
+          anchor.className = 'rich-image-editor__pinyin-anchor'
+          anchor.contentEditable = 'false'
+          anchor.style.width = '0px'
+          pinyinAnchor.value = anchor
+          return anchor
+          }, { key: 'pinyin-input', side: -1 }))
+        }
         state.doc.nodesBetween(state.selection.from, state.selection.to, (node, position) => {
           if (node.type.name === 'image' && state.selection.from <= position && state.selection.to >= position + node.nodeSize) {
             selected.push(Decoration.node(position, position + node.nodeSize, { class: 'rich-image-editor__picture--selected' }))
@@ -2295,6 +2505,15 @@ onMounted(() => {
         if (from !== to) return false
         const $from = view.state.doc.resolve(from)
         if (!$from.parent.isTextblock) return false
+        if (props.pinyinInputEnabled && text === ']' && $from.parentOffset > 0
+          && $from.parent.textBetween($from.parentOffset - 1, $from.parentOffset) === '[') {
+          pinyinDraft.value = { text: '', position: from - 1, slotWidth: 1 }
+          formatBubble.value = null
+          closeInsertMenu()
+          view.dispatch(view.state.tr.replaceWith(from - 1, from, view.state.schema.nodes.editorPinyin.create({ value: '' })))
+          focusPinyinInput()
+          return true
+        }
         if (text === '\\' && $from.parentOffset > 0
           && $from.parent.textBetween($from.parentOffset - 1, $from.parentOffset) === '\\'
           && Array.from({ length: $from.depth }, (_, index) => $from.node(index + 1))
@@ -2342,7 +2561,7 @@ onMounted(() => {
         return plainTextSlice(text, view.state.schema)
       },
       handleDOMEvents: {
-        mousedown: (view, event) => toggleQuoteTag(view, event) || openQuoteStyle(view, event) || focusEmptyTableCell(view, event) || selectTableFrame(view, event) || selectFormatBoundary(view, event),
+        mousedown: (view, event) => editPinyinToken(view, event) || toggleQuoteTag(view, event) || openQuoteStyle(view, event) || focusEmptyTableCell(view, event) || selectTableFrame(view, event) || selectFormatBoundary(view, event),
         contextmenu: onEditorContextMenu,
         dragstart: () => { internalDragActive = true; return false },
         dragend: () => { internalDragActive = false; return false },
@@ -2391,8 +2610,9 @@ onMounted(() => {
         return true
       }
     },
-    onUpdate: updateModel,
+    onUpdate: () => { updateModel(); checkPinyinExit() },
     onSelectionUpdate: ({ editor: instance }) => {
+      if (pinyinDraft.value) { formatBubble.value = null; checkPinyinExit(); return }
       if (includeWholeTableInSelection(instance.view)) return
       const selection = instance.state.selection
       if (isMobile && !selection.empty) {
@@ -2407,16 +2627,19 @@ onMounted(() => {
       } else { activeImagePosition.value = null }
     }
   })
+  nextTick(refreshPinyinDocument)
 })
-onUnmounted(() => { finishBoxDrag(); cancelAnimationFrame(formatBubbleFrame); window.removeEventListener('keydown', onPreviewShortcut); window.removeEventListener('keydown', onInsertMenuKeydown); window.removeEventListener('pointermove', moveTableCornerDrag); window.removeEventListener('pointerup', onSelectionPointerEnd); window.removeEventListener('pointercancel', onSelectionPointerEnd); document.removeEventListener('pointerdown', onOutsideInsertMenu); for (const timer of retryTimers.values()) clearTimeout(timer); if (fullPreviewBody.value) clearDiaryTableShadows(fullPreviewBody.value); editor.value?.destroy() })
+onUnmounted(() => { clearTimeout(pinyinExitTimer); finishBoxDrag(); cancelAnimationFrame(formatBubbleFrame); window.removeEventListener('keydown', onPreviewShortcut); window.removeEventListener('keydown', onInsertMenuKeydown); window.removeEventListener('pointermove', moveTableCornerDrag); window.removeEventListener('pointerup', onSelectionPointerEnd); window.removeEventListener('pointercancel', onSelectionPointerEnd); document.removeEventListener('pointerdown', onOutsideInsertMenu); for (const timer of retryTimers.values()) clearTimeout(timer); if (fullPreviewBody.value) clearDiaryTableShadows(fullPreviewBody.value); editor.value?.destroy() })
 watch(() => props.modelValue, value => {
   if (emittedValues.has(value)) return
   if (plainMode.value) { plainText.value = value; return }
   if (!editor.value || value === fromDocument()) return
   emittedValues.clear()
   editor.value.commands.setContent(toDocument(value), { emitUpdate: false })
+  nextTick(refreshPinyinDocument)
 })
 watch(() => props.disabled, value => editor.value?.setEditable(!value))
+watch(() => props.dialectPinyinPreview, () => nextTick(refreshPinyinDocument))
 watch(() => props.images, images => {
   for (const [id, image] of Object.entries(images)) setImageInDocument(id, image)
 }, { deep: true })
@@ -2432,11 +2655,19 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
     <div v-if="imagesEnabled && !plainMode && !embedded" class="rich-image-editor__hint">{{ fullPreview ? (isMobile ? '点击继续编辑返回正文。' : '右键图片可调整大小；按 F2 或点击继续编辑返回正文。') : isMobile ? '长按正文插入内容；双击图片调整大小或删除。' : '在正文中右键插入图片或图片组，右键图片可调整大小或删除；单击图片预览。按 F2 可切换预览。' }}</div>
     <input v-if="imagesEnabled" ref="fileInput" type="file" accept="image/*" class="rich-image-editor__file-input" @change="upload($event.target.files[0], isMobile && pendingInsertPosition === null, pendingInsertPosition)" />
     <Teleport to="body">
+      <Teleport v-if="pinyinDraft && pinyinAnchor" :to="pinyinAnchor">
+      <div class="rich-image-editor__pinyin-dialog" contenteditable="false" @pointerdown.stop @mousedown.stop @contextmenu.stop>
+        <div v-if="pinyinDraft.text && pinyinPreview" class="rich-image-editor__pinyin-preview" v-html="pinyinPreview"></div>
+        <span class="rich-image-editor__pinyin-bracket" aria-hidden="true">[</span>
+        <input ref="pinyinInput" v-model="pinyinDraft.text" :style="{ width: `${pinyinDraft.inputWidth || 2}px` }" type="text" inputmode="latin" aria-label="方言拼音" @input="updatePinyinInput" @keydown.stop="leavePinyinInput" @keydown.enter.prevent="finishPinyinInput()" @keydown.esc.prevent="finishPinyinInput()" @blur="checkPinyinExit()" />
+        <span class="rich-image-editor__pinyin-bracket" aria-hidden="true">]</span>
+      </div>
+      </Teleport>
       <div v-if="formatBubble && !fullPreview && !plainMode" class="rich-image-editor__format-bubble" :style="{ left: `${formatBubble.x}px`, top: `${formatBubble.y}px` }" role="toolbar" aria-label="文字格式" @mousedown.prevent>
         <button v-for="format in textFormats.filter(item => item.key !== 'h1' || formatBubble.wholeLine)" :key="format.key" type="button" :class="[`rich-image-editor__format-button--${format.key}`, { 'is-active': formatBubble.key === format.key }]" :aria-label="format.label" :title="format.label" :disabled="!!formatBubble.key" @click="formatSelectedText(format.key)"><span>{{ format.glyph }}</span></button>
         <button v-if="formatBubble.key" type="button" class="rich-image-editor__format-cancel" :aria-label="`取消${textFormats.find(item => item.key === formatBubble.key)?.label || '格式'}`" :title="`取消${textFormats.find(item => item.key === formatBubble.key)?.label || '格式'}`" @click="formatSelectedText(formatBubble.key)"><img :src="closeIcon" alt="" /></button>
       </div>
-      <div v-if="insertMenu" class="rich-image-editor__insert-menu" :style="{ left: `${insertMenu.x}px`, top: `${insertMenu.y}px` }" role="menu" :aria-label="insertMenu.kind === 'image' ? '图片操作' : '插入内容'">
+      <div v-if="insertMenu && !pinyinDraft" class="rich-image-editor__insert-menu" :style="{ left: `${insertMenu.x}px`, top: `${insertMenu.y}px` }" role="menu" :aria-label="insertMenu.kind === 'image' ? '图片操作' : '插入内容'">
         <template v-if="insertMenu.kind === 'image'">
           <div class="rich-image-editor__menu-heading">图片大小 <span>{{ activeImageWidth }}px</span></div>
           <div class="rich-image-editor__menu-size"><button type="button" aria-label="缩小图片" @click="resizeSelectedImage(activeImageWidth - 40)">−</button><input type="range" min="80" max="900" step="10" :value="activeImageWidth" aria-label="图片大小" @input="resizeSelectedImage($event.target.value)" /><button type="button" aria-label="放大图片" @click="resizeSelectedImage(activeImageWidth + 40)">＋</button></div>
@@ -2497,6 +2728,17 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 </template>
 
 <style scoped>
+.rich-image-editor :deep(.rich-image-editor__pinyin-anchor) { display: inline; position: relative; width: 0; height: 0; line-height: 0; }
+.rich-image-editor :deep(.rich-image-editor__pinyin-token) { display: inline; font-family: 'Charis SIL', serif; white-space: nowrap; cursor: text; }
+.rich-image-editor :deep(.rich-image-editor__pinyin-token)::before, .rich-image-editor :deep(.rich-image-editor__pinyin-token)::after { content: '\00a0'; white-space: pre; }
+.rich-image-editor :deep(.rich-image-editor__pinyin-empty) { color: #89918c; }
+.rich-image-editor :deep(.rich-image-editor__pinyin-token--editing) { visibility: hidden; height: 1em; line-height: 1em; vertical-align: baseline; white-space: nowrap; overflow: hidden; }
+.rich-image-editor__pinyin-dialog { position: absolute; left: .25em; bottom: -.2em; z-index: 3100; display: inline-flex; align-items: center; box-sizing: border-box; min-height: 1.5em; padding: 3px 0; border: 0; border-radius: 0; background: transparent; line-height: normal; white-space: nowrap; }
+.rich-image-editor__pinyin-preview { position: absolute; left: -1px; bottom: calc(100% + 2px); display: block; box-sizing: border-box; width: max-content; min-height: 1.5em; padding: 3px 7px 3px 10px; border: 1px solid #b9c9bc; border-radius: 8px; background: white; font-size: 1.1em; white-space: nowrap; box-shadow: 0 3px 10px #0002; }
+.rich-image-editor__pinyin-bracket { color: #89918c; user-select: none; pointer-events: none; }
+.rich-image-editor__pinyin-dialog input { min-width: 2px; max-width: min(65vw, 500px); padding: 0; border: 0; outline: 0; background: transparent; font: inherit; }
+.rich-image-editor__pinyin-dialog button { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 2px; border: 0; background: transparent; cursor: pointer; }
+.rich-image-editor__pinyin-dialog button img { width: 14px; height: 14px; }
 .rich-image-editor :deep(.rich-image-editor__example) { box-sizing: border-box; max-width: 100%; margin: 10px 0; padding: 18px 22px; border: 1px solid #b9cdbb; border-radius: 18px; }
 .rich-image-editor :deep(.rich-image-editor__example-sentence) { margin: 20px 0 18px; font-size: 1.55em; line-height: 1.6; }
 .rich-image-editor :deep(.rich-image-editor__example-sentence rt) { display: block; color: #236039; font-size: .72em; font-weight: normal; line-height: 1.35; }
@@ -2545,6 +2787,7 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 .rich-image-editor__format-bubble button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
 .rich-image-editor__format-bubble button:disabled { opacity: .35; cursor: default; }
 .rich-image-editor__workarea { min-width: 0; }
+.rich-image-editor__workarea:has(.rich-image-editor__pinyin-anchor) { position: relative; z-index: 4; overflow: visible; }
 .rich-image-editor__workarea > div { min-width: 0; }
 .rich-image-editor__plain-text { display: block; box-sizing: border-box; width: 100%; min-height: 320px; padding: 12px; border: 1px solid #cad8cc; border-radius: 4px; background: #fff; color: var(--color-text); font: inherit; line-height: 1.6; resize: vertical; }
 .rich-image-editor__insert-menu { position: fixed; z-index: 3000; display: grid; min-width: 168px; padding: 4px; border: 1px solid #d5d9d5; border-radius: 7px; background: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, .15); color: #252a31; font-size: 13px; line-height: 1.35; }
@@ -2579,6 +2822,7 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 .rich-image-editor button, .diary-image-viewer button { padding: 5px 10px; border: 1px solid #cad8cc; border-radius: 6px; background: #fff; color: var(--color-text); cursor: pointer; }
 .rich-image-editor :deep(.rich-image-editor__body) { box-sizing: border-box; min-height: 360px; padding: 14px; border: 1px solid #cad8cc; border-radius: 8px; background: #fff; color: #252a31; font-size: 17px; line-height: 1.8; overflow-wrap: anywhere; outline: none; counter-reset: rich-editor-ordered; }
 .rich-image-editor :deep(.rich-image-editor__body:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.rich-image-editor :deep(.rich-image-editor__body:focus-within) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 .rich-image-editor.rich-image-editor--embedded :deep(.rich-image-editor__body), .rich-image-editor.rich-image-editor--embedded .rich-image-editor__plain-text { min-height: 0; border: 1px solid #c8d2ca; border-radius: 10px; background: #fbfcfa; color: #203228; font: inherit; font-weight: 400; line-height: 1.6; }
 .rich-image-editor.rich-image-editor--embedded :deep(.rich-image-editor__body:focus), .rich-image-editor.rich-image-editor--embedded .rich-image-editor__plain-text:focus { border-color: #37744d; outline: none; box-shadow: 0 0 0 3px rgba(55, 116, 77, .11); }
 .rich-image-editor.rich-image-editor--embedded :deep(.rich-image-editor__body[contenteditable="false"]), .rich-image-editor.rich-image-editor--embedded .rich-image-editor__plain-text:disabled { color: #89958c; background: #f0f3f0; }

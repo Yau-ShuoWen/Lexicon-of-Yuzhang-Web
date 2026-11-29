@@ -1,4 +1,5 @@
 const formatPattern = /\/\*[^\r\n]*?\*\/|\{(b|i|d|h1|h|code|dot) ([^{}\r\n]+)}/g
+const pinyinFormatPattern = /\/\*[^\r\n]*?\*\/|\{(b|i|d|h1|h|code|dot) ([^{}\r\n]+)}|\[([A-Za-z0-9 ]*)]/g
 const boundedFormats = new Set(['b', 'i', 'd', 'h', 'code', 'dot'])
 
 export function parseListLine(line) {
@@ -14,17 +15,22 @@ export function listTypeForInput(paragraph, offset, text) {
   return firstCharacter === '-' ? 'bullet' : firstCharacter === '+' ? 'ordered' : null
 }
 
-export function parseRichEditorText(value) {
+export function parseRichEditorText(value, pinyinEnabled = false) {
   const content = []
   let offset = 0
-  for (const match of value.matchAll(formatPattern)) {
+  for (const match of value.matchAll(pinyinEnabled ? pinyinFormatPattern : formatPattern)) {
     if (match.index > offset) content.push({ type: 'text', text: value.slice(offset, match.index) })
     if (match[0].startsWith('/*')) {
-      const inner = parseRichEditorText(match[0].slice(2, -2))
+      const inner = parseRichEditorText(match[0].slice(2, -2), pinyinEnabled)
       content.push({ type: 'text', text: '/*', marks: [{ type: 'richComment' }] })
       content.push(...inner.map(node => node.type === 'text'
         ? { ...node, marks: [...(node.marks || []), { type: 'richComment' }] } : node))
       content.push({ type: 'text', text: '*/', marks: [{ type: 'richComment' }] })
+      offset = match.index + match[0].length
+      continue
+    }
+    if (match[3] !== undefined) {
+      content.push({ type: 'editorPinyin', attrs: { value: match[3] } })
       offset = match.index + match[0].length
       continue
     }

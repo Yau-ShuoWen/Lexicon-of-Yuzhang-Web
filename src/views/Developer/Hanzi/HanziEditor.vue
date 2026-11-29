@@ -351,7 +351,7 @@ onMounted(() => loadHanzi(route.params.id))
     <div v-if="openedNoteItem && noteDraft" class="note-modal-backdrop" @pointerdown.self="closeNote" @keydown.esc="closeNote">
       <section class="note-modal" role="dialog" aria-modal="true" :aria-label="t('hanzi_editor.notes')">
         <header class="note-modal__header"><h2>{{ t('hanzi_editor.notes') }}</h2><button type="button" aria-label="关闭" @click="closeNote">×</button></header>
-        <ScTcEditorLab :ref="setNoteEditor" :pair="noteDraft" :dialect="dialect.toString()" layout="large"
+        <ScTcEditorLab :ref="setNoteEditor" :pair="noteDraft" :dialect="dialect.toString()" layout="large" :dialect-pinyin-preview="true"
                        @update:pair="noteDraft = $event" />
         <footer class="note-modal__footer"><button type="button" @click="closeNote">完成</button></footer>
       </section>

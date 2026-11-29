@@ -1,10 +1,35 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import RichTextImageTextarea from '../../../components/Text/RichTextImageTextarea.vue'
+import { request } from '../../../services/request.js'
 
 const draft = ref('选中这段文字，松手后在上方添加或取消格式。\n已有格式：{b 加粗}、{i 斜体}、{d 删除线}。\n选中整行可以加标题。这里还有{h 大字}、{dot 着重号}与{code 代码条}。\n/* 注释连同边界一起显示 */\n- 无序列表\n+ 有序列表')
 const imagesEnabled = ref(false)
+const dialectPinyinPreview = ref(false)
+const busy = ref(false)
+const loading = ref(true)
+const notice = ref('')
+const error = ref('')
 const images = ref({})
+onMounted(async () => {
+  try {
+    const saved = await request('/api/edit/sc-tc-lab/rich-text')
+    if (typeof saved === 'string') draft.value = saved
+  } catch (e) { error.value = e.message }
+  finally { loading.value = false }
+})
+async function write() {
+  busy.value = true
+  notice.value = ''
+  error.value = ''
+  try {
+    await request('/api/edit/sc-tc-lab/rich-text', {
+      method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: draft.value
+    })
+    notice.value = '已写入'
+  } catch (e) { error.value = e.message }
+  finally { busy.value = false }
+}
 function onImageAdded(image) {
   const id = image?.publicId || image?.id
   if (id) images.value = { ...images.value, [id]: image }
@@ -17,8 +42,12 @@ function onImageAdded(image) {
     <p>选中文字并松手，可在选区上方添加或取消格式；右键菜单按项显示。标题须选中整行。点击格式边界的内外两侧可选择后续输入的位置。格式标记只在下方原文显示。</p>
     <div class="editor-lab__options">
       <label><input v-model="imagesEnabled" type="checkbox" /> 启用图片</label>
+      <label><input v-model="dialectPinyinPreview" type="checkbox" /> 渲染方言拼音</label>
+      <button type="button" :disabled="busy || loading" @click="write">{{ busy ? '写入中…' : '写入' }}</button>
     </div>
-    <RichTextImageTextarea :key="imagesEnabled ? 'images' : 'text'" v-model="draft" :images-enabled="imagesEnabled" :local-images="true" :images="images" placeholder="富文本试验内容" @image-added="onImageAdded" />
+    <p v-if="notice" role="status">{{ notice }}</p>
+    <p v-if="error" role="alert">{{ error }}</p>
+    <RichTextImageTextarea v-if="!loading" :key="imagesEnabled ? 'images' : 'text'" v-model="draft" :images-enabled="imagesEnabled" :local-images="true" :images="images" :pinyin-input-enabled="true" :dialect-pinyin-preview="dialectPinyinPreview" placeholder="富文本试验内容" @image-added="onImageAdded" />
     <section class="editor-lab__source" aria-label="富文本原文">
       <h2>富文本原文</h2>
       <textarea :value="draft" readonly rows="8" aria-label="富文本原文" />

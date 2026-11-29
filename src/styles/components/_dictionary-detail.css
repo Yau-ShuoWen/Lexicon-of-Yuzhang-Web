@@ -1,6 +1,7 @@
 .dictionary-detail-style {
     --dictionary-card-accent: #4f8e53;
-    --dictionary-card-shadow: 0 3px 12px rgba(27, 67, 31, .09);
+    --dictionary-card-border: #d3ddd5;
+    --dictionary-card-shadow: 0 1px 5px rgba(27, 67, 31, .035);
 }
 
 .dictionary-detail-style .block-pinyin,
@@ -10,7 +11,7 @@
 .dictionary-detail-style .block-ref {
     position: relative;
     overflow: hidden;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--dictionary-card-border);
     box-shadow: var(--dictionary-card-shadow);
 }
 
@@ -122,7 +123,8 @@
 }
 
 .detail-skeleton {
-    --dictionary-card-shadow: 0 3px 12px rgba(27, 67, 31, .09);
+    --dictionary-card-border: #d3ddd5;
+    --dictionary-card-shadow: 0 1px 5px rgba(27, 67, 31, .035);
     padding-top: 30px;
 }
 
@@ -131,7 +133,7 @@
     margin-bottom: 20px;
     padding: 28px;
     background: #fff;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--dictionary-card-border);
     box-shadow: var(--dictionary-card-shadow);
 }
 

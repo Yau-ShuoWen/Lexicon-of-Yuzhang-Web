@@ -79,13 +79,13 @@ function quoteFromLines(lines, start) {
     const parsed = tag === 'dm' ? { listType: null, text: bodyLines[index] } : parseListLine(bodyLines[index])
     bodyNodes.push({ type: 'paragraph', attrs: { listType: parsed.listType }, content: [
       ...(parsed.listType ? [{ type: 'listMarker', attrs: { listType: parsed.listType } }] : []),
-      ...(tag === 'dm' ? parsed.text ? [{ type: 'text', text: parsed.text }] : [] : parseRichEditorText(parsed.text))
+      ...(tag === 'dm' ? parsed.text ? [{ type: 'text', text: parsed.text }] : [] : parseEmbeddedText(parsed.text))
     ] })
   }
   return { end: sameLineEnd >= 0 ? start + 1 : end + 1, node: { type: 'editorQuote', attrs: {
     tag, sourceForm: singleLineTag ? (sameLineEnd >= 0 ? 'inline' : 'single') : null
   }, content: [
-    { type: 'quoteTitle', attrs: { tag, headerOnly }, content: title ? parseRichEditorText(title) : [] },
+    { type: 'quoteTitle', attrs: { tag, headerOnly }, content: title ? parseEmbeddedText(title) : [] },
     ...bodyNodes
   ] } }
 }
@@ -95,7 +95,7 @@ function tableCellParagraphs(source) {
     const parsed = parseListLine(line)
     return { type: 'paragraph', attrs: { listType: parsed.listType },
       content: [...(parsed.listType ? [{ type: 'listMarker', attrs: { listType: parsed.listType } }] : []),
-        ...parseRichEditorText(parsed.text)] }
+        ...parseEmbeddedText(parsed.text)] }
   })
 }
 function tableFromLines(lines, start) {
@@ -144,7 +144,6 @@ watch(insertMenu, menu => {
   frame.classList.add('rich-image-editor__table-frame--menu-active')
   activeTableFrame = frame
 }, { flush: 'post' })
-const mobileInsertButton = ref(null)
 let pendingInsertPosition = null
 const uploading = ref(false)
 const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
@@ -359,6 +358,23 @@ function pictureToDocument(source) {
   if (!picture) return null
   return { type: 'image', attrs: { src: imageFor(picture[2])?.url || '', imageId: picture[2], alt: picture[1] || '', displayWidth: Number(picture[3]) || 160 } }
 }
+function parseEmbeddedText(line) {
+  const content = []
+  let offset = 0
+  for (const match of props.imagesEnabled ? line.matchAll(embeddedElementPattern) : []) {
+    if (match.index > offset) content.push(...parseRichEditorText(line.slice(offset, match.index)))
+    if (match[0].startsWith('{pg ')) {
+      const members = [...match[0].slice(4, -1).matchAll(embeddedPicturePattern)].map(member => pictureToDocument(member[0])).filter(Boolean)
+      content.push({ type: 'imageGroup', attrs: { groupKey: crypto.randomUUID() }, content: members })
+    } else {
+      const picture = pictureToDocument(match[0])
+      if (picture) content.push(picture)
+    }
+    offset = match.index + match[0].length
+  }
+  if (offset < line.length) content.push(...parseRichEditorText(line.slice(offset)))
+  return content
+}
 function toDocument(value) {
   const lines = value.replace(/\r/g, '').split('\n')
   let coveredUntil = 0
@@ -374,19 +390,7 @@ function toDocument(value) {
       if (table) { coveredUntil = table.end; return [table.node] }
       const { listType, text: line } = parseListLine(sourceLine)
       const content = listType ? [{ type: 'listMarker', attrs: { listType } }] : []
-      let offset = 0
-      for (const match of props.imagesEnabled ? line.matchAll(embeddedElementPattern) : []) {
-        if (match.index > offset) content.push(...parseRichEditorText(line.slice(offset, match.index)))
-        if (match[0].startsWith('{pg ')) {
-          const members = [...match[0].slice(4, -1).matchAll(embeddedPicturePattern)].map(member => pictureToDocument(member[0])).filter(Boolean)
-          content.push({ type: 'imageGroup', attrs: { groupKey: crypto.randomUUID() }, content: members })
-        } else {
-          const picture = pictureToDocument(match[0])
-          if (picture) content.push(picture)
-        }
-        offset = match.index + match[0].length
-      }
-      if (offset < line.length) content.push(...parseRichEditorText(line.slice(offset)))
+      content.push(...parseEmbeddedText(line))
       return [{ type: 'paragraph', attrs: { listType }, content }]
     })
   }
@@ -451,7 +455,7 @@ function plainTextSlice(text, schema) {
     const parsed = parseListLine(line)
     return schema.nodeFromJSON({ type: 'paragraph', attrs: { listType: parsed.listType },
       content: [...(parsed.listType ? [{ type: 'listMarker', attrs: { listType: parsed.listType } }] : []),
-        ...parseRichEditorText(parsed.text)] })
+        ...parseEmbeddedText(parsed.text)] })
   })
   return new Slice(Fragment.fromArray(paragraphs), 1, 1)
 }
@@ -647,7 +651,7 @@ function selectedFormat(state) {
 }
 function showFormatBubble() {
   const instance = editor.value
-  if (!instance || fullPreview.value) return
+  if (!instance || fullPreview.value || insertMenu.value) { formatBubble.value = null; return }
   const selected = selectedFormat(instance.state)
   if (!selected || selected.blocked) { formatBubble.value = null; return }
   const selection = window.getSelection()
@@ -1058,11 +1062,23 @@ function handleTableArrow(view, event) {
 function openInsertMenuAt(position, x, y) {
   const instance = editor.value
   if (!instance || position == null) return
+  formatBubble.value = null
   pendingInsertPosition = Math.max(0, Math.min(position, instance.state.doc.content.size))
   insertMenu.value = {
     x: Math.max(8, Math.min(x, window.innerWidth - 168)),
     y: Math.max(8, Math.min(y, window.innerHeight - 100))
   }
+}
+function openMobileInsertMenu(event) {
+  const instance = editor.value
+  if (!instance) return
+  if (!instance.state.selection.empty) {
+    closeInsertMenu()
+    scheduleFormatBubble()
+    return
+  }
+  const rect = event.currentTarget.getBoundingClientRect()
+  openInsertMenuAt(instance.state.selection.from, rect.left, rect.bottom + 4)
 }
 function openExampleMenu(position, value, x, y) {
   const node = editor.value?.state.doc.nodeAt(position)
@@ -1073,6 +1089,12 @@ function openExampleMenu(position, value, x, y) {
 }
 function onEditorContextMenu(view, event) {
   if (event.target.closest?.('.rich-image-editor__picture, .rich-image-editor__group')) return false
+  if (isMobile && !view.state.selection.empty) {
+    event.preventDefault()
+    closeInsertMenu()
+    scheduleFormatBubble()
+    return true
+  }
   formatBubble.value = null
   const frame = event.target.closest?.('.rich-image-editor__table-frame')
   const cell = event.target.closest?.('[data-editor-cell]')
@@ -1309,20 +1331,6 @@ function createTable() {
     instance.view.dispatch(tr)
   } else instance.commands.insertContentAt(range, tableContent)
 }
-function updateMobileInsertButton(view) {
-  if (!props.imagesEnabled || !isMobile || !view.hasFocus() || !view.state.selection.empty) { mobileInsertButton.value = null; return }
-  const position = view.state.selection.from
-  const coords = view.coordsAtPos(position)
-  mobileInsertButton.value = {
-    position,
-    x: Math.max(8, Math.min(coords.left - 42, window.innerWidth - 42)),
-    y: Math.max(8, Math.min(coords.top, window.innerHeight - 42))
-  }
-}
-function openMobileInsertMenu() {
-  const button = mobileInsertButton.value
-  if (button) openInsertMenuAt(button.position, button.x, button.y + 38)
-}
 function insertGroupFromMenu() {
   insertEmptyGroup(pendingInsertPosition)
   closeInsertMenu()
@@ -1332,11 +1340,10 @@ function insertImageFromMenu() {
   chooseImage(pendingInsertPosition)
 }
 function onOutsideInsertMenu(event) {
-  if (!event.target.closest?.('.rich-image-editor__insert-menu, .rich-image-editor__mobile-insert')) closeInsertMenu()
+  if (!event.target.closest?.('.rich-image-editor__insert-menu')) closeInsertMenu()
   if (!event.target.closest?.('.rich-image-editor__format-bubble, .rich-image-editor__body')) formatBubble.value = null
 }
 function onInsertMenuKeydown(event) { if (event.key === 'Escape') closeInsertMenu() }
-function refreshMobileInsertButton() { if (editor.value) updateMobileInsertButton(editor.value.view) }
 function removeGroup(key, keepImages = false) {
   const instance = editor.value
   const position = groupPosition(key)
@@ -2231,7 +2238,6 @@ defineExpose({ chooseImage, insertExistingImage, setPlainMode: value => { if (pl
 onMounted(() => {
   window.addEventListener('keydown', onPreviewShortcut)
   window.addEventListener('keydown', onInsertMenuKeydown)
-  window.addEventListener('scroll', refreshMobileInsertButton, true)
   document.addEventListener('pointerdown', onOutsideInsertMenu)
   window.addEventListener('pointerup', onSelectionPointerEnd)
   window.addEventListener('pointermove', moveTableCornerDrag)
@@ -2338,8 +2344,6 @@ onMounted(() => {
       handleDOMEvents: {
         mousedown: (view, event) => toggleQuoteTag(view, event) || openQuoteStyle(view, event) || focusEmptyTableCell(view, event) || selectTableFrame(view, event) || selectFormatBoundary(view, event),
         contextmenu: onEditorContextMenu,
-        focus: () => { queueMicrotask(refreshMobileInsertButton); return false },
-        blur: () => { mobileInsertButton.value = null; return false },
         dragstart: () => { internalDragActive = true; return false },
         dragend: () => { internalDragActive = false; return false },
         drop: () => { setTimeout(() => { internalDragActive = false }, 0); return false },
@@ -2390,8 +2394,10 @@ onMounted(() => {
     onUpdate: updateModel,
     onSelectionUpdate: ({ editor: instance }) => {
       if (includeWholeTableInSelection(instance.view)) return
-      updateMobileInsertButton(instance.view)
       const selection = instance.state.selection
+      if (isMobile && !selection.empty) {
+        closeInsertMenu()
+      }
       if (selectionPointerId !== null) formatBubble.value = null
       else if (formatBubble.value) scheduleFormatBubble()
       if (insertMenu.value?.kind === 'image' && selection.node?.type.name !== 'image') closeInsertMenu()
@@ -2401,9 +2407,8 @@ onMounted(() => {
       } else { activeImagePosition.value = null }
     }
   })
-  if (isMobile) nextTick(() => updateMobileInsertButton(editor.value.view))
 })
-onUnmounted(() => { finishBoxDrag(); cancelAnimationFrame(formatBubbleFrame); window.removeEventListener('keydown', onPreviewShortcut); window.removeEventListener('keydown', onInsertMenuKeydown); window.removeEventListener('scroll', refreshMobileInsertButton, true); window.removeEventListener('pointermove', moveTableCornerDrag); window.removeEventListener('pointerup', onSelectionPointerEnd); window.removeEventListener('pointercancel', onSelectionPointerEnd); document.removeEventListener('pointerdown', onOutsideInsertMenu); for (const timer of retryTimers.values()) clearTimeout(timer); if (fullPreviewBody.value) clearDiaryTableShadows(fullPreviewBody.value); editor.value?.destroy() })
+onUnmounted(() => { finishBoxDrag(); cancelAnimationFrame(formatBubbleFrame); window.removeEventListener('keydown', onPreviewShortcut); window.removeEventListener('keydown', onInsertMenuKeydown); window.removeEventListener('pointermove', moveTableCornerDrag); window.removeEventListener('pointerup', onSelectionPointerEnd); window.removeEventListener('pointercancel', onSelectionPointerEnd); document.removeEventListener('pointerdown', onOutsideInsertMenu); for (const timer of retryTimers.values()) clearTimeout(timer); if (fullPreviewBody.value) clearDiaryTableShadows(fullPreviewBody.value); editor.value?.destroy() })
 watch(() => props.modelValue, value => {
   if (emittedValues.has(value)) return
   if (plainMode.value) { plainText.value = value; return }
@@ -2420,18 +2425,17 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 
 <template>
   <div class="rich-image-editor" :class="{ 'rich-image-editor--dragging': dragging, 'rich-image-editor--embedded': embedded }" @pointerenter="editorHovered = true" @pointerleave="editorHovered = false" @pointerdown="onEditorPointerDown" @dragover="onFileDragOver" @dragleave="onFileDragLeave" @drop="dragging = false">
-    <div v-if="!embedded" class="rich-image-editor__head"><span>正文</span><span class="rich-image-editor__head-actions"><button type="button" title="F4" @click="togglePlainMode">{{ plainMode ? '富文本' : '纯文本' }}</button><button type="button" @click="toggleFullPreview">{{ fullPreview ? '继续编辑' : '预览正文' }}</button><button v-if="imagesEnabled && !fullPreview && !plainMode" type="button" @click="chooseImage">{{ uploading ? '继续上传图片' : '上传图片' }}</button></span></div>
+    <div v-if="!embedded" class="rich-image-editor__head"><span>正文</span><span class="rich-image-editor__head-actions"><button type="button" title="F4" @click="togglePlainMode">{{ plainMode ? '富文本' : '纯文本' }}</button><button type="button" @click="toggleFullPreview">{{ fullPreview ? '继续编辑' : '预览正文' }}</button><button v-if="isMobile && !fullPreview && !plainMode" type="button" @pointerdown.prevent @click="openMobileInsertMenu">插入</button><button v-if="imagesEnabled && !fullPreview && !plainMode" type="button" @click="chooseImage">{{ uploading ? '继续上传图片' : '上传图片' }}</button></span></div>
     <div v-show="!fullPreview && !plainMode" class="rich-image-editor__workarea"><EditorContent :editor="editor" /></div>
     <textarea v-show="!fullPreview && plainMode" ref="plainTextarea" class="rich-image-editor__plain-text" :value="plainText" :placeholder="placeholder" :disabled="disabled" spellcheck="false" @input="updatePlainText" />
     <div v-show="fullPreview" ref="fullPreviewBody" class="diary-inline-preview" aria-label="日记正文预览" @click="openFullPreviewImage" @contextmenu="onFullPreviewContextMenu" />
-    <div v-if="imagesEnabled && !plainMode && !embedded" class="rich-image-editor__hint">{{ fullPreview ? (isMobile ? '点击继续编辑返回正文。' : '右键图片可调整大小；按 F2 或点击继续编辑返回正文。') : isMobile ? '在正文光标旁点＋插入图片或图片组；双击图片调整大小或删除。' : '在正文中右键插入图片或图片组，右键图片可调整大小或删除；单击图片预览。按 F2 可切换预览。' }}</div>
+    <div v-if="imagesEnabled && !plainMode && !embedded" class="rich-image-editor__hint">{{ fullPreview ? (isMobile ? '点击继续编辑返回正文。' : '右键图片可调整大小；按 F2 或点击继续编辑返回正文。') : isMobile ? '长按正文插入内容；双击图片调整大小或删除。' : '在正文中右键插入图片或图片组，右键图片可调整大小或删除；单击图片预览。按 F2 可切换预览。' }}</div>
     <input v-if="imagesEnabled" ref="fileInput" type="file" accept="image/*" class="rich-image-editor__file-input" @change="upload($event.target.files[0], isMobile && pendingInsertPosition === null, pendingInsertPosition)" />
     <Teleport to="body">
       <div v-if="formatBubble && !fullPreview && !plainMode" class="rich-image-editor__format-bubble" :style="{ left: `${formatBubble.x}px`, top: `${formatBubble.y}px` }" role="toolbar" aria-label="文字格式" @mousedown.prevent>
         <button v-for="format in textFormats.filter(item => item.key !== 'h1' || formatBubble.wholeLine)" :key="format.key" type="button" :class="[`rich-image-editor__format-button--${format.key}`, { 'is-active': formatBubble.key === format.key }]" :aria-label="format.label" :title="format.label" :disabled="!!formatBubble.key" @click="formatSelectedText(format.key)"><span>{{ format.glyph }}</span></button>
         <button v-if="formatBubble.key" type="button" class="rich-image-editor__format-cancel" :aria-label="`取消${textFormats.find(item => item.key === formatBubble.key)?.label || '格式'}`" :title="`取消${textFormats.find(item => item.key === formatBubble.key)?.label || '格式'}`" @click="formatSelectedText(formatBubble.key)"><img :src="closeIcon" alt="" /></button>
       </div>
-      <button v-if="imagesEnabled && mobileInsertButton && !insertMenu && !fullPreview && !plainMode" type="button" class="rich-image-editor__mobile-insert" :style="{ left: `${mobileInsertButton.x}px`, top: `${mobileInsertButton.y}px` }" aria-label="插入图片或图片组" @pointerdown.prevent @click="openMobileInsertMenu">＋</button>
       <div v-if="insertMenu" class="rich-image-editor__insert-menu" :style="{ left: `${insertMenu.x}px`, top: `${insertMenu.y}px` }" role="menu" :aria-label="insertMenu.kind === 'image' ? '图片操作' : '插入内容'">
         <template v-if="insertMenu.kind === 'image'">
           <div class="rich-image-editor__menu-heading">图片大小 <span>{{ activeImageWidth }}px</span></div>
@@ -2572,7 +2576,6 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 .rich-image-editor__table-create input[type="number"]::-webkit-inner-spin-button, .rich-image-editor__table-create input[type="number"]::-webkit-outer-spin-button { margin: 0; appearance: none; }
 .rich-image-editor__table-create .rich-image-editor__menu-field--checkbox { display: flex; justify-content: flex-start; gap: 7px; }
 .rich-image-editor__table-create-actions { display: flex; justify-content: flex-end; gap: 4px; padding: 5px 3px 2px; }
-.rich-image-editor__mobile-insert { position: fixed; z-index: 2999; width: 36px; height: 36px; padding: 0; border: 1px solid #9db5a2; border-radius: 50%; background: #fff; color: #254d34; font-size: 24px; line-height: 1; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); }
 .rich-image-editor button, .diary-image-viewer button { padding: 5px 10px; border: 1px solid #cad8cc; border-radius: 6px; background: #fff; color: var(--color-text); cursor: pointer; }
 .rich-image-editor :deep(.rich-image-editor__body) { box-sizing: border-box; min-height: 360px; padding: 14px; border: 1px solid #cad8cc; border-radius: 8px; background: #fff; color: #252a31; font-size: 17px; line-height: 1.8; overflow-wrap: anywhere; outline: none; counter-reset: rich-editor-ordered; }
 .rich-image-editor :deep(.rich-image-editor__body:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
@@ -2596,7 +2599,7 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 .rich-image-editor :deep(.rich-image-editor__body .rt-blockquote-tag > p:last-child) { padding-bottom: 12px; }
 .rich-image-editor :deep(.rich-image-editor__body .rt-blockquote-tag--dm > p) { font-family: Consolas, 'Cascadia Mono', 'Microsoft JhengHei', 'HanaMinB', sans-serif; white-space: pre; overflow-wrap: normal; }
 .rich-image-editor :deep(.rich-image-editor__body .rt-blockquote-tag > .rich-image-editor__table-frame) { width: fit-content; min-width: min(340px, calc(100% - 28px)); max-width: calc(100% - 28px); margin: 10px 14px 12px; border-color: color-mix(in srgb, var(--bq-accent) 45%, #3d4b40); background: #fff; }
-.rich-image-editor :deep(.rich-image-editor__body .rt-blockquote-tag > .rich-image-editor__table-frame .rich-image-editor__table--compact) { width: 100%; max-width: 100%; }
+.rich-image-editor :deep(.rich-image-editor__body .rt-blockquote-tag > .rich-image-editor__table-frame .rich-image-editor__table--compact) { width: max-content; max-width: 100%; }
 .rich-image-editor :deep(.rich-image-editor__body .rt-blockquote-tag .rich-image-editor__table td) { border-color: color-mix(in srgb, var(--bq-accent) 45%, #3d4b40); background: #fff; }
 .rich-image-editor :deep(.rich-image-editor__body .rt-blockquote-tag .rich-image-editor__table[data-has-header="true"] tr:first-child td),
 .rich-image-editor :deep(.rich-image-editor__body .rt-blockquote-tag .rich-image-editor__table[data-left-header="true"] tr td:first-child) { background: var(--bq-bg); }
@@ -2610,6 +2613,9 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 .rich-image-editor :deep(.rich-image-editor__table-frame--selected *::selection), .rich-image-editor :deep(.rich-image-editor__table-frame.ProseMirror-selectednode *::selection) { color: inherit; background: transparent; }
 .rich-image-editor :deep(.rich-image-editor__table) { width: 100%; border-collapse: collapse; table-layout: auto; }
 .rich-image-editor :deep(.rich-image-editor__table--compact) { width: max-content; max-width: 100%; }
+.rich-image-editor :deep(.rich-image-editor__table--compact .rich-image-editor__picture) { width: var(--picture-width, 160px); max-width: none; }
+.rich-image-editor :deep(.rich-image-editor__table--compact .rich-image-editor__group) { width: 320px; max-width: none; }
+.rich-image-editor :deep(.rich-image-editor__table--compact .rich-image-editor__group-content .rich-image-editor__picture) { width: 88px; }
 .rich-image-editor :deep(.rich-image-editor__table td) { padding: 8px 10px; border: 0; border-right: 1px solid #cbd9cd; border-bottom: 1px solid #cbd9cd; vertical-align: top; outline-offset: -2px; counter-reset: rich-editor-ordered; }
 .rich-image-editor :deep(.rich-image-editor__table td p) { margin: 0; min-height: 1.5em; line-height: 1.5; }
 .rich-image-editor :deep(.rich-image-editor__table td p:has(> .rich-image-editor__format--heading)) { margin-top: 0; }

@@ -3,7 +3,10 @@ function isTableRow(line) {
 }
 
 function splitTableRow(line) {
-    return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(cell => cell.trim())
+    return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(cell => {
+        const trimmed = cell.trim()
+        return /(?:^|\\\\)[+-] $/.test(cell.trimStart()) ? `${trimmed} ` : trimmed
+    })
 }
 
 function isAlignRow(line) {

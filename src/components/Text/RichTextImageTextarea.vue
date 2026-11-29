@@ -249,7 +249,12 @@ function quoteFromLines(lines, start) {
     ...bodyNodes
   ] } }
 }
-function tableCells(line) { return line.trim().slice(1, -1).split('|').map(cell => cell.trim()) }
+function tableCells(line) {
+  return line.trim().slice(1, -1).split('|').map(cell => {
+    const trimmed = cell.trim()
+    return /(?:^|\\\\)[+-] $/.test(cell.trimStart()) ? `${trimmed} ` : trimmed
+  })
+}
 function tableCellParagraphs(source) {
   return source.split('\\\\').map(line => {
     const parsed = parseListLine(line)
@@ -623,6 +628,14 @@ function plainTextSlice(text, schema) {
 function handlePlainClipboard(view, event, cut = false) {
   const selection = view.state.selection
   if (selection.empty || !event.clipboardData) return false
+  const cellAt = $position => {
+    for (let depth = $position.depth; depth > 0; depth--) {
+      if ($position.node(depth).type.name === 'editorTableCell') return $position.before(depth)
+    }
+    return null
+  }
+  const fromCell = cellAt(selection.$from)
+  const sameCell = fromCell !== null && fromCell === cellAt(selection.$to)
   const slice = selection.content()
   let hasImage = false
   slice.content.forEach(node => {
@@ -633,7 +646,7 @@ function handlePlainClipboard(view, event, cut = false) {
   const insideQuote = [selection.$from, selection.$to].some($position =>
     Array.from({ length: $position.depth }, (_, index) => $position.node(index + 1))
       .some(node => node.type.name === 'editorQuote'))
-  const copied = insideQuote
+  const copied = sameCell || insideQuote
     ? view.state.doc.textBetween(selection.from, selection.to, '\n', node => node.type.name === 'listMarker'
       ? node.attrs.listType === 'bullet' ? '- ' : '+ ' : '')
     : plainFromSlice(slice)
@@ -1058,6 +1071,19 @@ function splitOrMergeFormattedLine(view, event) {
   return false
 }
 function handleFormattedKeyDown(view, event) {
+  if (event.key === ' ' && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey
+    && view.state.selection.empty) {
+    const { $from } = view.state.selection
+    const inTableCell = Array.from({ length: $from.depth }, (_, index) => $from.node(index + 1))
+      .some(node => node.type.name === 'editorTableCell')
+    const prefix = inTableCell && $from.parent.isTextblock && $from.parentOffset === 1
+      ? $from.parent.textBetween(0, 1) : null
+    if (prefix === '-' || prefix === '+') {
+      event.preventDefault()
+      activateListPrefix(view, $from.pos, prefix === '-' ? 'bullet' : 'ordered')
+      return true
+    }
+  }
   if (props.pinyinInputEnabled && view.state.selection.empty && ['ArrowLeft', 'ArrowRight'].includes(event.key)) {
     const selection = view.state.selection
     const node = event.key === 'ArrowRight' ? selection.$from.nodeAfter : selection.$from.nodeBefore
@@ -1077,6 +1103,13 @@ function handleFormattedKeyDown(view, event) {
   if (handleQuoteKey(view, event)) return true
   if (handleTableArrow(view, event)) return true
   return splitOrMergeFormattedLine(view, event) || moveAcrossFormatBoundary(view, event)
+}
+function activateListPrefix(view, from, listType) {
+  const $from = view.state.doc.resolve(from)
+  const tr = view.state.tr.delete(from - 1, from)
+  tr.setNodeMarkup($from.before(), undefined, { ...$from.parent.attrs, listType })
+  tr.insert($from.before() + 1, view.state.schema.nodes.listMarker.create({ listType }))
+  view.dispatch(tr)
 }
 function createQuoteFromTagLine(view, event) {
   if (event.key !== 'Enter' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey
@@ -1174,12 +1207,16 @@ function handleTableArrow(view, event) {
     if (!atEdge) return false
   }
   if (!horizontal) {
-    const cellDOM = view.nodeDOM($from.before(cellDepth))
-    const range = document.createRange()
-    if (cellDOM) range.selectNodeContents(cellDOM)
-    const lineTops = cellDOM ? new Set([...range.getClientRects()].filter(rect => rect.width || rect.height)
-      .map(rect => Math.round(rect.top))) : new Set()
-    if (lineTops.size > 1) return false
+    const caret = view.coordsAtPos($from.pos)
+    const lineHeight = Math.max(caret.bottom - caret.top, 1)
+    const direction = event.key === 'ArrowDown' ? 1 : -1
+    const next = view.posAtCoords({ left: caret.left, top: (caret.top + caret.bottom) / 2 + direction * lineHeight })?.pos
+    if (next != null && next !== $from.pos
+      && $from.before(cellDepth) < next && next < $from.after(cellDepth)) {
+      event.preventDefault()
+      view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, next)))
+      return true
+    }
   }
   event.preventDefault()
   if (event.key === 'ArrowLeft') {
@@ -1326,7 +1363,7 @@ function focusEmptyTableCell(view, event) {
   if (!paragraph || paragraph.textContent?.trim()) return false
   const position = view.posAtDOM(paragraph, 0)
   event.preventDefault()
-  view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(position), 1)))
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, position)))
   view.focus()
   return true
 }
@@ -2051,14 +2088,28 @@ const ListMarker = Node.create({
       appendTransaction(transactions, _oldState, newState) {
         if (!transactions.some(tr => tr.docChanged)) return null
         const tr = newState.tr
+        const tableListPrefixes = []
         newState.doc.descendants((paragraph, position) => {
           if (paragraph.type.name !== 'paragraph') return
+          const $position = newState.doc.resolve(position)
+          const inTableCell = Array.from({ length: $position.depth }, (_, index) => $position.node(index + 1))
+            .some(node => node.type.name === 'editorTableCell')
+          if (inTableCell && paragraph.firstChild?.type.name !== 'listMarker') {
+            const prefix = paragraph.textBetween(0, Math.min(2, paragraph.content.size))
+            if (prefix === '- ' || prefix === '+ ') tableListPrefixes.push({ position,
+              listType: prefix === '- ' ? 'bullet' : 'ordered' })
+          }
           const listType = paragraph.firstChild?.type.name === 'listMarker'
             ? paragraph.firstChild.attrs.listType : null
           if (paragraph.attrs.listType !== listType) {
             tr.setNodeMarkup(position, undefined, { ...paragraph.attrs, listType })
           }
         })
+        for (const { position, listType } of tableListPrefixes.reverse()) {
+          tr.delete(position + 1, position + 3)
+          tr.setNodeMarkup(position, undefined, { ...tr.doc.nodeAt(position).attrs, listType })
+          tr.insert(position + 1, newState.schema.nodes.listMarker.create({ listType }))
+        }
         return tr.steps.length ? tr : null
       }
     })]
@@ -2531,14 +2582,14 @@ onMounted(() => {
           return true
         }
         if (text !== ' ') return false
-        const listType = listTypeForInput($from.parent, $from.parentOffset, text)
+        const inTableCell = Array.from({ length: $from.depth }, (_, index) => $from.node(index + 1))
+          .some(node => node.type.name === 'editorTableCell')
+        const tablePrefix = inTableCell && $from.parentOffset === 1
+          ? $from.parent.textBetween(0, 1) : null
+        const listType = tablePrefix === '-' ? 'bullet' : tablePrefix === '+' ? 'ordered'
+          : listTypeForInput($from.parent, $from.parentOffset, text)
         if (!listType) return false
-        const tr = view.state.tr.delete(from - 1, from)
-        tr.setNodeMarkup($from.before(), undefined, {
-          ...$from.parent.attrs, listType
-        })
-        tr.insert($from.before() + 1, view.state.schema.nodes.listMarker.create({ listType }))
-        view.dispatch(tr)
+        activateListPrefix(view, from, listType)
         return true
       },
       handleKeyDown: handleFormattedKeyDown,
@@ -2874,7 +2925,7 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 .rich-image-editor :deep(.rich-image-editor__table td p:has(> .rich-image-editor__format--heading)) { margin-top: 0; }
 .rich-image-editor :deep(.rich-image-editor__table tr > td:last-child) { border-right: 0; }
 .rich-image-editor :deep(.rich-image-editor__table tr:last-child td) { border-bottom: 0; }
-.rich-image-editor :deep(.rich-image-editor__table td.rich-image-editor__cell--nowrap) { width: 1%; min-width: 0; white-space: nowrap; }
+.rich-image-editor :deep(.rich-image-editor__table td.rich-image-editor__cell--nowrap) { width: 1%; min-width: 2em; white-space: nowrap; }
 .rich-image-editor :deep(.rich-image-editor__table td.rich-image-editor__cell--normal) { min-width: 7em; }
 .rich-image-editor :deep(.rich-image-editor__table td.rich-image-editor__cell--long) { min-width: 16em; }
 .rich-image-editor :deep(.rich-image-editor__table[data-has-header="true"] tr:first-child td) { font-weight: 600; background: #f5f8f5; }

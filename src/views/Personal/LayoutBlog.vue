@@ -54,6 +54,7 @@ const retainedHeight = ref('')
 let resizeObserver
 let measureFrame = 0
 let measureRevision = 0
+let observedWidth = 0
 
 function requiredWidth(nav) {
   const style = getComputedStyle(nav)
@@ -92,7 +93,12 @@ onMounted(() => {
   document.addEventListener('pointerdown', closeMenu)
   document.addEventListener('keydown', closeMenu)
   if (navElement.value) {
-    resizeObserver = new ResizeObserver(scheduleMeasure)
+    resizeObserver = new ResizeObserver(([entry]) => {
+      const width = entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width
+      if (width === observedWidth) return
+      observedWidth = width
+      scheduleMeasure()
+    })
     resizeObserver.observe(navElement.value)
     document.fonts?.ready.then(scheduleMeasure)
     scheduleMeasure()

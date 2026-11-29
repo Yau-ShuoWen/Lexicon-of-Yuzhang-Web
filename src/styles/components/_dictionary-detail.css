@@ -72,13 +72,46 @@
     background: var(--dictionary-card-accent);
 }
 
-.dictionary-detail-style .pronunciation-item,
-.dictionary-detail-style .list-item,
-.dictionary-detail-style .note-item,
-.dictionary-detail-style .ref-item {
+.dictionary-detail-style .pronunciation-item {
     border: 1px solid #b9cdbb;
     background: #f5f8f5;
     box-shadow: none;
+}
+
+.dictionary-detail-style .list-item,
+.dictionary-detail-style .note-item,
+.dictionary-detail-style .ref-item {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.dictionary-detail-style .mean-list,
+.dictionary-detail-style .content-list {
+    gap: 0;
+}
+
+.dictionary-detail-style .list-item + .list-item,
+.dictionary-detail-style .note-item + .note-item,
+.dictionary-detail-style .ref-item + .ref-item {
+    position: relative;
+    margin-top: 30px;
+    padding-top: 26px;
+    border-top: 2px solid #b9d2be;
+}
+
+.dictionary-detail-style .list-item + .list-item::before,
+.dictionary-detail-style .note-item + .note-item::before,
+.dictionary-detail-style .ref-item + .ref-item::before {
+    position: absolute;
+    top: -2px;
+    left: 0;
+    width: 52px;
+    height: 3px;
+    background: #4f8e53;
+    content: '';
 }
 
 .dictionary-detail-style .note-title,
@@ -88,10 +121,10 @@
     max-width: 100%;
     box-sizing: border-box;
     margin-bottom: 12px;
-    padding: 5px 10px;
-    border: 1px solid #9fbba4;
-    border-radius: var(--border-radius-md);
-    background: #fff;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
     color: var(--color-text);
     font-size: 1.08rem;
     font-weight: 700;
@@ -105,8 +138,10 @@
 }
 
 .dictionary-detail-style .word-item {
-    border: 1px solid #b9cdbb;
-    background: #e7f1e8;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
     color: #245c35;
     font-weight: 600;
     box-shadow: none;
@@ -114,8 +149,14 @@
 
 .dictionary-detail-style .word-item:hover,
 .dictionary-detail-style .word-item:focus-visible {
-    border-color: #8fb399;
-    background: #dbeadd;
+    background: transparent;
+    text-decoration: underline;
+}
+
+.dictionary-detail-style .word-item + .word-item::before {
+    content: '·';
+    margin-right: 8px;
+    color: #9aafa0;
 }
 
 .detail-ready {

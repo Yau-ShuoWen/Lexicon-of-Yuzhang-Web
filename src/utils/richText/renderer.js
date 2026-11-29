@@ -2,6 +2,7 @@ import { consumeBlockquote } from './blockquote.js'
 import { getRouteContext, parseInline } from './inline.js'
 import { consumeTable } from './table.js'
 import { consumeExample, examplePinyinHtml, exampleRubyHtml } from './exampleBlock.js'
+import { BLOCKQUOTE_TAG_MAP } from '../blockquote.js'
 
 function renderExample(value) {
     const escape = text => String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -9,7 +10,7 @@ function renderExample(value) {
     const related = value.related.length
         ? `<div class="rt-example-related">相关词汇：${value.related.map(item => `${escape(item.word)} ${examplePinyinHtml(item.pinyin)}`).join('；')}</div>` : ''
     const supplement = value.supplement ? `<div class="rt-example-supplement">${escape(value.supplement)}</div>` : ''
-    return `<div class="rt-example"><div class="rt-example-sentence" data-example-pinyin="${escape(value.pinyin)}">${exampleRubyHtml(value)}</div><div class="rt-example-translation">${escape(value.translation)}</div>${supplement}${related}</div>`
+    return `<div class="rt-example"><div class="rt-example-translation"><img class="rt-example-icon" src="${BLOCKQUOTE_TAG_MAP.lt.icon}" alt="" aria-hidden="true"><span>例句：${escape(value.translation)}</span></div><div class="rt-example-sentence" data-example-pinyin="${escape(value.pinyin)}">${exampleRubyHtml(value)}</div>${supplement}${related}</div>`
 }
 
 function splitStructuralLines(text) {
@@ -100,6 +101,11 @@ function joinParts(parts) {
         const next = parts[cursor]
         if (!next) break
 
+        if (part.kind === 'example' && next.kind === 'example') {
+            html += '<div class="rt-example-gap"></div>'
+            index += blankCount
+            continue
+        }
         if (part.kind === 'blockquote' && next.kind === 'blockquote') {
             html += '<div class="rt-blockquote-gap"></div>'
             index += blankCount

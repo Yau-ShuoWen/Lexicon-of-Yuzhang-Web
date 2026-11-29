@@ -1909,8 +1909,15 @@ const EditorExample = Node.create({
         sentence.innerHTML = exampleRubyHtml(draft)
         const translation = document.createElement('div')
         translation.className = 'rich-image-editor__example-translation'
-        translation.textContent = draft.translation
-        dom.append(sentence, translation)
+        const icon = document.createElement('img')
+        icon.className = 'rt-example-icon'
+        icon.src = BLOCKQUOTE_TAG_MAP.lt.icon
+        icon.alt = ''
+        icon.setAttribute('aria-hidden', 'true')
+        const translationText = document.createElement('span')
+        translationText.textContent = `例句：${draft.translation}`
+        translation.append(icon, translationText)
+        dom.append(translation, sentence)
         if (draft.supplement) {
           const supplement = document.createElement('div')
           supplement.className = 'rich-image-editor__example-supplement'
@@ -2739,16 +2746,18 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 .rich-image-editor__pinyin-dialog input { min-width: 2px; max-width: min(65vw, 500px); padding: 0; border: 0; outline: 0; background: transparent; font: inherit; }
 .rich-image-editor__pinyin-dialog button { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 2px; border: 0; background: transparent; cursor: pointer; }
 .rich-image-editor__pinyin-dialog button img { width: 14px; height: 14px; }
-.rich-image-editor :deep(.rich-image-editor__example) { box-sizing: border-box; max-width: 100%; margin: 10px 0; padding: 18px 22px; border: 1px solid #b9cdbb; border-radius: 18px; }
-.rich-image-editor :deep(.rich-image-editor__example-sentence) { margin: 20px 0 18px; font-size: 1.55em; line-height: 1.6; }
-.rich-image-editor :deep(.rich-image-editor__example-sentence rt) { display: block; color: #236039; font-size: .72em; font-weight: normal; line-height: 1.35; }
+.rich-image-editor :deep(.rich-image-editor__example) { box-sizing: border-box; width: 66.667%; max-width: 100%; margin: 10px 0; overflow: hidden; border: 1px solid #c4f1cb; border-left: 4px solid #1cb833; border-radius: 6px; background: #f7fff8; }
+@media (max-width: 640px) { .rich-image-editor :deep(.rich-image-editor__example) { width: 100%; } }
+.rich-image-editor :deep(.rich-image-editor__example-sentence) { padding: 5px 14px 7px; color: #205b32; font-size: 1.55em; font-weight: 700; line-height: 1.25; }
+.rich-image-editor :deep(.rich-image-editor__example-sentence rt) { display: block; color: #367d49; font-size: .65em; font-weight: 600; line-height: 1.15; }
 .rich-image-editor :deep(.rich-image-editor__example-sentence ruby) { display: inline-flex; flex-direction: column-reverse; align-items: center; margin-right: .18em; vertical-align: bottom; white-space: nowrap; }
 .rich-image-editor :deep(.rich-image-editor__example-sentence rt .rt-pinyin) { font-size: 1em; }
 .rich-image-editor :deep(.rt-example-keyword) { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 .rich-image-editor :deep(.rich-image-editor__example-keyword) { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 .rich-image-editor :deep(.rich-image-editor__example-related) { margin-top: 14px; color: #425347; font-size: .9em; }
-.rich-image-editor :deep(.rich-image-editor__example-translation) { font-size: 1.35em; line-height: 1.6; }
-.rich-image-editor :deep(.rich-image-editor__example-supplement) { margin-top: 10px; white-space: pre-line; }
+.rich-image-editor :deep(.rich-image-editor__example-translation) { display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #c4f1cb; color: #205b32; font-size: 1em; font-weight: 700; line-height: 1.5; }
+.rich-image-editor :deep(.rt-example-icon) { box-sizing: content-box; flex: none; width: 20px; height: 20px; padding: 2px; border-radius: 20%; background: #9be3a5; }
+.rich-image-editor :deep(.rich-image-editor__example-supplement) { padding: 0 20px 14px; white-space: pre-line; }
 .rich-image-editor :deep(.rich-image-editor__example--editing) { display: table; width: fit-content; max-width: 100%; padding: 0; border: 0; border-radius: 0; }
 .rich-image-editor :deep(.rich-image-editor__example--editing table) { width: auto; max-width: 100%; border: 1px solid #b9cdbb; border-radius: 7px; border-collapse: separate; border-spacing: 0; overflow: hidden; }
 .rich-image-editor :deep(.rich-image-editor__example--editing th), .rich-image-editor :deep(.rich-image-editor__example--editing td) { padding: 8px 10px; border-right: 1px solid #cbd9cd; border-bottom: 1px solid #cbd9cd; }

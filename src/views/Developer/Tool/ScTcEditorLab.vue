@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import ScTcEditorLab from '../../../components/Text/ScTcEditorLab.vue'
 import { request } from '../../../services/request.js'
@@ -24,6 +24,7 @@ const pair = ref({ sc: '', tc: '' })
 const size = ref('large')
 const editor = ref(null)
 const busy = ref(false)
+const loading = ref(true)
 const notice = ref('')
 const error = ref('')
 const currentJson = computed(() => JSON.stringify(pair.value, null, 2))
@@ -31,6 +32,14 @@ const currentJson = computed(() => JSON.stringify(pair.value, null, 2))
 function setPair(value) {
   pair.value = value
 }
+
+onMounted(async () => {
+  try {
+    const saved = await request('/api/edit/sc-tc-lab')
+    if (saved) pair.value = JSON.parse(saved)
+  } catch (e) { error.value = e.message }
+  finally { loading.value = false }
+})
 
 async function write() {
   busy.value = true; error.value = ''; notice.value = ''
@@ -61,7 +70,7 @@ async function write() {
         </div>
       </fieldset>
       <div class="lab-actions">
-        <button type="button" class="primary" :disabled="busy" @click="write">{{ busy ? '处理中…' : '写入' }}</button>
+        <button type="button" class="primary" :disabled="busy || loading" @click="write">{{ busy ? '处理中…' : '写入' }}</button>
       </div>
     </div>
     <div class="lab-variants">
@@ -74,7 +83,7 @@ async function write() {
     <p v-if="error" class="lab-error" role="alert">{{ error }}</p>
     <section class="lab-section lab-stage">
       <div class="lab-section-heading"><h2>编辑框</h2></div>
-      <div class="lab-stage__frame"><ScTcEditorLab ref="editor" :pair="pair" :dialect="dialect" :layout="size"
+      <div class="lab-stage__frame"><ScTcEditorLab v-if="!loading" ref="editor" :pair="pair" :dialect="dialect" :layout="size" :dialect-pinyin-preview="true"
                      @update:pair="setPair" />
       </div>
     </section>

@@ -20,6 +20,7 @@ const props = defineProps({
   mode: { type: String, default: '' },
   layout: { type: String, default: 'large' },
   richText: { type: Boolean, default: true },
+  dialectPinyinPreview: { type: Boolean, default: false },
   requestBackend: { type: Boolean, default: true }
 })
 const emit = defineEmits(['update:pair', 'draft-change'])
@@ -366,7 +367,7 @@ defineExpose({ synchronize, synchronizeForSave, hasPendingChanges: () => changed
           <img v-if="isMachine('tc')" class="lab-status lab-status--machine" :src="questionIcon" role="img" aria-label="繁体机翻待检查" />
           <img v-if="isChecked" class="lab-status lab-status--checked" :src="checkIcon" role="img" aria-label="繁体已确定" />
         </span>
-        <RichTextImageTextarea v-if="richText && !isCompactLayout" ref="tcRichBox" :model-value="draft.tc" :style="{ '--lab-rich-rows': rows }" placeholder="繁体内容" :disabled="busy || (effectiveMode === 'pair' && scDirty)" :images-enabled="false" embedded @keydown.capture="onKeydown" @update:model-value="draft.tc = $event" />
+        <RichTextImageTextarea v-if="richText && !isCompactLayout" ref="tcRichBox" :model-value="draft.tc" :style="{ '--lab-rich-rows': rows }" placeholder="繁体内容" :disabled="busy || (effectiveMode === 'pair' && scDirty)" :images-enabled="false" :pinyin-input-enabled="true" :dialect-pinyin-preview="dialectPinyinPreview" pinyin-language="tc" :pinyin-dialect="dialect" embedded @keydown.capture="onKeydown" @update:model-value="draft.tc = $event" />
         <input v-else-if="usesInput" ref="tcBox" v-model="draft.tc" type="text" :placeholder="effectiveMode === 'pair' && isWordLayout ? '繁体' : ''" :aria-label="effectiveMode === 'pair' ? '繁体内容' : '输入内容'" :disabled="busy || (effectiveMode === 'pair' && scDirty)" @keydown="onKeydown" />
         <textarea v-else ref="tcBox" v-model="draft.tc" :aria-label="effectiveMode === 'pair' ? '繁体内容' : '输入内容'" :disabled="busy || (effectiveMode === 'pair' && scDirty)" :rows="rows" @keydown="onKeydown" @paste="isSentenceLayout && onSentencePaste($event)" @scroll="syncScroll($event, scBox)" />
       </div>
@@ -376,7 +377,7 @@ defineExpose({ synchronize, synchronizeForSave, hasPendingChanges: () => changed
           <img v-if="isMachine('sc')" class="lab-status lab-status--machine" :src="questionIcon" role="img" aria-label="简体机翻待检查" />
           <img v-if="isChecked" class="lab-status lab-status--checked" :src="checkIcon" role="img" aria-label="简体已确定" />
         </span>
-        <RichTextImageTextarea v-if="richText && !isCompactLayout" ref="scRichBox" :model-value="draft.sc" :style="{ '--lab-rich-rows': rows }" placeholder="简体内容" :disabled="busy || (effectiveMode === 'pair' && tcDirty)" :images-enabled="false" embedded @keydown.capture="onKeydown" @update:model-value="draft.sc = $event" />
+        <RichTextImageTextarea v-if="richText && !isCompactLayout" ref="scRichBox" :model-value="draft.sc" :style="{ '--lab-rich-rows': rows }" placeholder="简体内容" :disabled="busy || (effectiveMode === 'pair' && tcDirty)" :images-enabled="false" :pinyin-input-enabled="true" :dialect-pinyin-preview="dialectPinyinPreview" pinyin-language="sc" :pinyin-dialect="dialect" embedded @keydown.capture="onKeydown" @update:model-value="draft.sc = $event" />
         <input v-else-if="usesInput" ref="scBox" v-model="draft.sc" type="text" :placeholder="effectiveMode === 'pair' && isWordLayout ? '简体' : ''" :aria-label="effectiveMode === 'pair' ? '简体内容' : '输入内容'" :disabled="busy || (effectiveMode === 'pair' && tcDirty)" @keydown="onKeydown" />
         <textarea v-else ref="scBox" v-model="draft.sc" :aria-label="effectiveMode === 'pair' ? '简体内容' : '输入内容'" :disabled="busy || (effectiveMode === 'pair' && tcDirty)" :rows="rows" @keydown="onKeydown" @paste="isSentenceLayout && onSentencePaste($event)" @scroll="syncScroll($event, tcBox)" />
       </div>

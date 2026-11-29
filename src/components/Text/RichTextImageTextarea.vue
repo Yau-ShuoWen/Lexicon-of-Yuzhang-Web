@@ -45,7 +45,9 @@ const props = defineProps({
   localImages: { type: Boolean, default: false },
   images: { type: Object, default: () => ({}) },
   pinyinInputEnabled: { type: Boolean, default: false },
-  dialectPinyinPreview: { type: Boolean, default: false }
+  dialectPinyinPreview: { type: Boolean, default: false },
+  pinyinLanguage: { type: String, default: '' },
+  pinyinDialect: { type: String, default: '' }
 })
 const emit = defineEmits(['update:modelValue', 'upload-state-change', 'image-added'])
 const pinyinDraft = ref(null)
@@ -70,9 +72,12 @@ watch(() => [pinyinDraft.value?.text, props.dialectPinyinPreview], async () => {
   const text = `[${raw}]`
   if (!props.dialectPinyinPreview) { pinyinPreview.value = formatRichText(text); pinyinPreviewSource.value = raw; return }
   try {
-    await new Promise(resolve => setTimeout(resolve, 250))
+    if (raw !== pinyinDraft.value.originalValue)
+      await new Promise(resolve => setTimeout(resolve, 250))
     if (version !== pinyinPreviewVersion) return
-    const { language, dialect } = getRouteContext()
+    const route = getRouteContext()
+    const language = props.pinyinLanguage || route.language
+    const dialect = props.pinyinDialect || route.dialect
     const result = await request(`/api/proofread/check/${language}/${dialect}`, {
       method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ text })
@@ -83,7 +88,9 @@ watch(() => [pinyinDraft.value?.text, props.dialectPinyinPreview], async () => {
 async function refreshCommittedPinyin(position, value) {
   if (!props.dialectPinyinPreview || !value) return
   try {
-    const { language, dialect } = getRouteContext()
+    const route = getRouteContext()
+    const language = props.pinyinLanguage || route.language
+    const dialect = props.pinyinDialect || route.dialect
     const result = await request(`/api/proofread/check/${language}/${dialect}`, {
       method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ text: `[${value}]` })
@@ -144,8 +151,11 @@ function updatePinyinInput(event) {
   const measure = document.createElement('canvas').getContext('2d')
   measure.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
   const textWidth = measure.measureText(draft.text).width
-  const width = Math.max(1, Math.min((inputRect.left - (tokenRect?.left ?? inputRect.left)) + textWidth + 8,
-    Math.min(window.innerWidth * .65, 500) + 8))
+  const inputWidth = Math.max(2, Math.ceil(textWidth) + 2)
+  draft.inputWidth = inputWidth
+  const closingBracketWidth = input.nextElementSibling?.getBoundingClientRect().width || 0
+  const width = Math.max(1, (inputRect.left - (tokenRect?.left ?? inputRect.left))
+    + Math.min(inputWidth, window.innerWidth * .65, 500) + closingBracketWidth)
   const resized = Math.abs(width - draft.slotWidth) > 1
   if (resized) draft.slotWidth = width
   if (node.attrs.value !== draft.text) editor.value.view.dispatch(editor.value.state.tr.setNodeMarkup(draft.position, undefined, { ...node.attrs, value: draft.text }))
@@ -174,6 +184,7 @@ function leavePinyinInput(event) {
   editor.value.commands.focus()
 }
 function openPinyinToken(view, position) {
+  if (pinyinDraft.value && pinyinDraft.value.position !== position) finishPinyinInput()
   const node = view.state.doc.nodeAt(position)
   if (node?.type.name !== 'editorPinyin') return false
   const slotWidth = view.nodeDOM(position)?.getBoundingClientRect().width || 1
@@ -2054,11 +2065,15 @@ const EditorPinyin = Node.create({
     dom.className = 'rich-image-editor__pinyin-token'
     dom.contentEditable = 'false'
     dom.dataset.editorPinyin = node.attrs.value
-    dom.innerHTML = node.attrs.preview || (node.attrs.value ? formatRichText(`[${node.attrs.value}]`) : '&nbsp;')
+    dom.innerHTML = node.attrs.value
+      ? node.attrs.preview || formatRichText(`[${node.attrs.value}]`)
+      : '<span class="rich-image-editor__pinyin-empty">[]</span>'
     return { dom, update(updated) {
       if (updated.type !== node.type) return false
       dom.dataset.editorPinyin = updated.attrs.value
-      dom.innerHTML = updated.attrs.preview || (updated.attrs.value ? formatRichText(`[${updated.attrs.value}]`) : '&nbsp;')
+      dom.innerHTML = updated.attrs.value
+        ? updated.attrs.preview || formatRichText(`[${updated.attrs.value}]`)
+        : '<span class="rich-image-editor__pinyin-empty">[]</span>'
       return true
     } }
   } }
@@ -2638,7 +2653,9 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
       <Teleport v-if="pinyinDraft && pinyinAnchor" :to="pinyinAnchor">
       <div class="rich-image-editor__pinyin-dialog" contenteditable="false" @pointerdown.stop @mousedown.stop @contextmenu.stop>
         <div v-if="pinyinDraft.text && pinyinPreview" class="rich-image-editor__pinyin-preview" v-html="pinyinPreview"></div>
-        <input ref="pinyinInput" v-model="pinyinDraft.text" :style="{ width: `${Math.max(1, pinyinDraft.text.length + 1)}ch` }" type="text" inputmode="latin" aria-label="方言拼音" @input="updatePinyinInput" @keydown.stop="leavePinyinInput" @keydown.enter.prevent="finishPinyinInput()" @keydown.esc.prevent="finishPinyinInput()" @blur="finishPinyinInput()" />
+        <span class="rich-image-editor__pinyin-bracket" aria-hidden="true">[</span>
+        <input ref="pinyinInput" v-model="pinyinDraft.text" :style="{ width: `${pinyinDraft.inputWidth || 2}px` }" type="text" inputmode="latin" aria-label="方言拼音" @input="updatePinyinInput" @keydown.stop="leavePinyinInput" @keydown.enter.prevent="finishPinyinInput()" @keydown.esc.prevent="finishPinyinInput()" @blur="checkPinyinExit()" />
+        <span class="rich-image-editor__pinyin-bracket" aria-hidden="true">]</span>
       </div>
       </Teleport>
       <div v-if="formatBubble && !fullPreview && !plainMode" class="rich-image-editor__format-bubble" :style="{ left: `${formatBubble.x}px`, top: `${formatBubble.y}px` }" role="toolbar" aria-label="文字格式" @mousedown.prevent>
@@ -2708,12 +2725,14 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 
 <style scoped>
 .rich-image-editor :deep(.rich-image-editor__pinyin-anchor) { display: inline; position: relative; width: 0; height: 0; line-height: 0; }
-.rich-image-editor :deep(.rich-image-editor__pinyin-token) { display: inline; font-family: 'Charis SIL', serif; cursor: text; }
+.rich-image-editor :deep(.rich-image-editor__pinyin-token) { display: inline; font-family: 'Charis SIL', serif; white-space: nowrap; cursor: text; }
 .rich-image-editor :deep(.rich-image-editor__pinyin-token)::before, .rich-image-editor :deep(.rich-image-editor__pinyin-token)::after { content: '\00a0'; white-space: pre; }
+.rich-image-editor :deep(.rich-image-editor__pinyin-empty) { color: #89918c; }
 .rich-image-editor :deep(.rich-image-editor__pinyin-token--editing) { visibility: hidden; height: 1em; line-height: 1em; vertical-align: baseline; white-space: nowrap; overflow: hidden; }
 .rich-image-editor__pinyin-dialog { position: absolute; left: .25em; bottom: -.2em; z-index: 3100; display: inline-flex; align-items: center; box-sizing: border-box; min-height: 1.5em; padding: 3px 0; border: 0; border-radius: 0; background: transparent; line-height: normal; white-space: nowrap; }
 .rich-image-editor__pinyin-preview { position: absolute; left: -1px; bottom: calc(100% + 2px); display: block; box-sizing: border-box; width: max-content; min-height: 1.5em; padding: 3px 7px 3px 10px; border: 1px solid #b9c9bc; border-radius: 8px; background: white; font-size: 1.1em; white-space: nowrap; box-shadow: 0 3px 10px #0002; }
-.rich-image-editor__pinyin-dialog input { min-width: 1ch; max-width: min(65vw, 500px); padding: 0; border: 0; outline: 0; background: transparent; font: inherit; }
+.rich-image-editor__pinyin-bracket { color: #89918c; user-select: none; pointer-events: none; }
+.rich-image-editor__pinyin-dialog input { min-width: 2px; max-width: min(65vw, 500px); padding: 0; border: 0; outline: 0; background: transparent; font: inherit; }
 .rich-image-editor__pinyin-dialog button { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 2px; border: 0; background: transparent; cursor: pointer; }
 .rich-image-editor__pinyin-dialog button img { width: 14px; height: 14px; }
 .rich-image-editor :deep(.rich-image-editor__example) { box-sizing: border-box; max-width: 100%; margin: 10px 0; padding: 18px 22px; border: 1px solid #b9cdbb; border-radius: 18px; }

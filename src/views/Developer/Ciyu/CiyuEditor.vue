@@ -387,7 +387,7 @@ onMounted(() => {
           <h2>{{ t(`ciyu_editor.${openedRichItem.field === 'note' ? 'notes' : 'meanings'}`) }}</h2>
           <button type="button" aria-label="关闭" @click="closeRich">×</button>
         </header>
-        <ScTcEditorLab :ref="setRichEditor" :pair="richDraft" :dialect="dialect.toString()" layout="large"
+        <ScTcEditorLab :ref="setRichEditor" :pair="richDraft" :dialect="dialect.toString()" layout="large" :dialect-pinyin-preview="true"
                        @update:pair="richDraft = $event" />
         <footer class="rich-modal__footer"><button type="button" @click="closeRich">完成</button></footer>
       </section>

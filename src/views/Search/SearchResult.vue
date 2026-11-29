@@ -1,10 +1,14 @@
 <script setup>
+import downIcon from '../../assets/icons/to-down.svg'
+import rightIcon from '../../assets/icons/to-right.svg'
+import leftIcon from '../../assets/icons/to-left.svg'
+import refreshIcon from '../../assets/icons/refresh.svg'
 import { ref, computed, nextTick, onActivated, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import { showError } from "../../services/ToastService.js";
 import { useI18n } from 'vue-i18n'
 import { useHead } from '@vueuse/head'
-import ideaIcon from "../../assets/icons/special/idea.svg"
+import ideaIcon from "../../assets/icons/blockquoteTag/观点.svg"
 import { request } from '../../services/request.js'
 import NoResult from './NoResult.vue'
 
@@ -164,20 +168,14 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
     <div class="nav-button-wrapper">
       <router-link class="search-back-button" :to="getPath('home')">
         <span class="search-back-button__icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24">
-            <path d="m14 18-6-6 6-6"/>
-          </svg>
+          <img :src="leftIcon" alt="" />
         </span>
         <span v-formatted-text="$t('search_result.back_to_home')"/>
       </router-link>
 
       <button v-if="isRandom" type="button" class="search-action-button random-again-button" @click="handleRandomAgain">
         <span :key="randomSpinCount" class="search-action-button__icon" :class="{'random-icon-spin': randomSpinCount > 0}" aria-hidden="true">
-          <svg viewBox="0 0 16 16">
-            <path d="M8.624933333333333 13.666666666666666C8.624933333333333 14.011849999999999 8.345125 14.291666666666666 7.999933333333333 14.291666666666666C4.525166666666666 14.291666666666666 1.7082933333333332 11.474791666666665 1.7082933333333332 8C1.7082933333333332 6.013308333333333 2.629825 4.2414233333333335 4.066321666666667 3.089385C4.335603333333333 2.8734283333333335 4.728959999999999 2.9166533333333335 4.944915 3.1859349999999997C5.160871666666666 3.4552099999999997 5.1176466666666665 3.848573333333333 4.848366666666666 4.0645283333333335C3.694975 4.98953 2.9582933333333328 6.40852 2.9582933333333328 8C2.9582933333333328 10.784416666666667 5.215528333333333 13.041666666666666 7.999933333333333 13.041666666666666C8.345125 13.041666666666666 8.624933333333333 13.321483333333333 8.624933333333333 13.666666666666666zM11.060475 12.810558333333333C10.844225000000002 12.541558333333331 10.887033333333335 12.148125 11.156041666666667 11.931875C12.306858333333333 11.006775 13.041599999999999 9.589424999999999 13.041599999999999 8C13.041599999999999 5.215561666666666 10.784408333333332 2.958333333333333 7.999933333333333 2.958333333333333C7.6548083333333325 2.958333333333333 7.374933333333333 2.6785083333333333 7.374933333333333 2.333333333333333C7.374933333333333 1.9881533333333332 7.6548083333333325 1.7083333333333333 7.999933333333333 1.7083333333333333C11.474725000000001 1.7083333333333333 14.291599999999999 4.525206666666667 14.291599999999999 8C14.291599999999999 9.984108333333333 13.372483333333332 11.753958333333332 11.939225 12.906125C11.670166666666663 13.122375 11.276725 13.079625 11.060475 12.810558333333333z"/>
-            <path d="M1.375 3.4130866666666666C1.375 3.0679066666666666 1.654825 2.7880866666666666 2 2.7880866666666666L4.333333333333333 2.7880866666666666C4.862608333333333 2.7880866666666666 5.291666666666666 3.2171449999999995 5.291666666666666 3.7464199999999996L5.291666666666666 6.079753333333334C5.291666666666666 6.424928333333334 5.011841666666666 6.704736666666666 4.666666666666666 6.704736666666666C4.321491666666667 6.704736666666666 4.041666666666666 6.424928333333334 4.041666666666666 6.079753333333334L4.041666666666666 4.038086666666667L2 4.038086666666667C1.654825 4.038086666666667 1.375 3.7582616666666664 1.375 3.4130866666666666z"/>
-            <path d="M14.625 12.5864C14.625 12.931591666666666 14.345183333333333 13.2114 14 13.2114L11.666666666666666 13.2114C11.137408333333335 13.2114 10.708333333333332 12.782383333333332 10.708333333333332 12.253066666666665L10.708333333333332 9.919733333333333C10.708333333333332 9.574608333333334 10.98815 9.294733333333333 11.333333333333332 9.294733333333333C11.678516666666667 9.294733333333333 11.958333333333332 9.574608333333334 11.958333333333332 9.919733333333333L11.958333333333332 11.9614L14 11.9614C14.345183333333333 11.9614 14.625 12.241275000000002 14.625 12.5864z"/>
-          </svg>
+          <img :src="refreshIcon" alt="" />
         </span>
         <span v-formatted-text="$t('search_result.random_again')"/>
       </button>
@@ -191,9 +189,7 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
             <div class="skeleton-line skeleton-title-line shimmer"/>
             <div class="skeleton-line skeleton-explain-line shimmer"/>
           </div>
-          <svg class="result-arrow skeleton-result-arrow" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m9 18 6-6-6-6"/>
-          </svg>
+          <img class="result-arrow skeleton-result-arrow" :src="rightIcon" alt="" aria-hidden="true" />
         </div>
       </div>
     </div>
@@ -212,7 +208,7 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
                 <p class="result-explain" v-formatted-text="result.explain"/>
               </div>
               <img v-if="result.special === true" :src="ideaIcon" class="result-icon" alt=""/>
-              <svg class="result-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              <img class="result-arrow" :src="rightIcon" alt="" aria-hidden="true" />
             </div>
           </router-link>
         </div>
@@ -235,9 +231,7 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
 
               <img v-if="result.special === true" :src="ideaIcon" class="result-icon" alt=""/>
 
-              <svg class="result-arrow" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m9 18 6-6-6-6"/>
-              </svg>
+              <img class="result-arrow" :src="rightIcon" alt="" aria-hidden="true" />
 
             </div>
           </router-link>
@@ -270,9 +264,7 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
                    :src="ideaIcon" class="result-icon" alt=""
               />
 
-              <svg class="result-arrow" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="m9 18 6-6-6-6"/>
-              </svg>
+              <img class="result-arrow" :src="rightIcon" alt="" aria-hidden="true" />
 
             </div>
           </router-link>
@@ -285,9 +277,7 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
             @click="loadMoreExtraResults"
         >
           <span class="search-action-button__icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              <path d="m6 9 6 6 6-6"/>
-            </svg>
+            <img :src="downIcon" alt="" />
           </span>
           <span v-formatted-text="$t('search_result.more_result')"/>
         </button>
@@ -347,7 +337,7 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
   color: var(--color-primary-dark);
 }
 
-.search-back-button__icon svg {
+.search-back-button__icon img {
   width: 19px;
   height: 19px;
 }
@@ -392,7 +382,7 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
   color: var(--color-primary-dark);
 }
 
-.search-action-button__icon svg {
+.search-action-button__icon svg, .search-action-button__icon img {
   width: 18px;
   height: 18px;
 }
@@ -405,7 +395,7 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
   stroke-linejoin: round;
 }
 .random-again-button .search-action-button__icon path { fill: currentColor; stroke: none; }
-.random-icon-spin svg { transform-box: view-box; transform-origin: 50% 50%; animation: randomIconFlick .8s cubic-bezier(.16, .82, .28, 1) both; }
+.random-icon-spin img { transform-origin: 50% 50%; animation: randomIconFlick .8s cubic-bezier(.16, .82, .28, 1) both; }
 @keyframes randomIconFlick { to { transform: rotate(360deg); } }
 
 .results-list {
@@ -555,14 +545,6 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
   color: var(--result-accent);
   opacity: .5;
   transition: color .2s ease, opacity .2s ease, transform .2s ease;
-}
-
-.result-arrow path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .search-result-item:hover .result-arrow,
@@ -735,7 +717,7 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .random-icon-spin svg { animation: none; }
+  .random-icon-spin img { animation: none; }
   .search-result-item,
   .search-action-button,
   .result-arrow,

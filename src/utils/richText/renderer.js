@@ -1,6 +1,16 @@
 import { consumeBlockquote } from './blockquote.js'
 import { getRouteContext, parseInline } from './inline.js'
 import { consumeTable } from './table.js'
+import { consumeExample, examplePinyinHtml, exampleRubyHtml } from './exampleBlock.js'
+
+function renderExample(value) {
+    const escape = text => String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+    const related = value.related.length
+        ? `<div class="rt-example-related">相关词汇：${value.related.map(item => `${escape(item.word)} ${examplePinyinHtml(item.pinyin)}`).join('；')}</div>` : ''
+    const supplement = value.supplement ? `<div class="rt-example-supplement">${escape(value.supplement)}</div>` : ''
+    return `<div class="rt-example"><div class="rt-example-sentence" data-example-pinyin="${escape(value.pinyin)}">${exampleRubyHtml(value)}</div><div class="rt-example-translation">${escape(value.translation)}</div>${supplement}${related}</div>`
+}
 
 function splitStructuralLines(text) {
     const lines = []
@@ -41,7 +51,7 @@ function renderLine(line, orderedIndex, context) {
     }
     if (line.startsWith('- ')) {
         return {
-            html: `<span class="rt-list-item"><span class="rt-list-marker rt-li-dot">●</span><span class="rt-list-content">${parseInline(line.slice(2), context)}</span></span>`,
+            html: `<div class="rt-list-item"><span class="rt-list-marker rt-li-dot">●</span><span class="rt-list-content">${parseInline(line.slice(2), context)}</span></div>`,
             orderedIndex: 0,
             block: true,
         }
@@ -49,7 +59,7 @@ function renderLine(line, orderedIndex, context) {
     if (line.startsWith('+ ')) {
         const next = orderedIndex + 1
         return {
-            html: `<span class="rt-list-item"><span class="rt-list-marker rt-list-number">${next}.</span><span class="rt-list-content">${parseInline(line.slice(2), context)}</span></span>`,
+            html: `<div class="rt-list-item"><span class="rt-list-marker rt-list-number">${next}.</span><span class="rt-list-content">${parseInline(line.slice(2), context)}</span></div>`,
             orderedIndex: next,
             block: true,
         }
@@ -123,6 +133,13 @@ export function renderRichText(text, context = getRouteContext()) {
     const renderInline = value => parseInline(value, inlineContext)
 
     while (index < lines.length) {
+        const example = consumeExample(lines, index)
+        if (example) {
+            parts.push({html: renderExample(example.value), block: true, kind: 'example'})
+            index = example.end
+            orderedIndex = 0
+            continue
+        }
         const blockquote = consumeBlockquote(lines, index, renderInline, renderContent)
         if (blockquote) {
             parts.push({html: blockquote.html, block: true, kind: 'blockquote'})
@@ -131,7 +148,7 @@ export function renderRichText(text, context = getRouteContext()) {
             continue
         }
 
-        const table = consumeTable(lines, index, renderInline)
+        const table = consumeTable(lines, index, value => renderContent(value.replace(/\\\\/g, '\n')))
         if (table) {
             parts.push({html: table.html, block: true, kind: 'table'})
             index = table.nextIndex
@@ -152,5 +169,5 @@ export function renderRichText(text, context = getRouteContext()) {
         index++
     }
 
-    return joinParts(normalizeHeadingWhitespace(parts)).replace(/\\\\/g, '<br>')
+    return joinParts(normalizeHeadingWhitespace(parts))
 }

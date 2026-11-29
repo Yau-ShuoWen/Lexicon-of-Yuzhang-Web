@@ -15,6 +15,7 @@ const groups = [
   { title: '用前须知', icon: Reading, items: [
     { label: '简繁转换框', path: 'tool/sc-tc-lab' },
     { label: '富文本使用方法', path: 'test/pinyin-ipa' },
+    { label: '富文本编辑器试验', path: 'tool/rich-text-editor' },
     { label: '特殊符号复制栏', path: 'tool/special-symbol' },
   ] },
   { title: '运行监控', icon: Monitor, items: [
@@ -24,7 +25,7 @@ const groups = [
   { title: '语言学', icon: Collection, items: [
     { labelKey: 'pronunciation_audit.title', path: 'pronunciation-audit' },
     { label: '编辑汉字', path: 'hanzi-filter', matches: ['hanzi-filter', 'hanzi-editor', 'hanzi-creator'] },
-    { label: '导入汉字', path: 'reference-tsv' },
+    { label: '导入汉字', path: 'import-hanzi' },
     { label: '编辑词语', path: 'ciyu-filter', matches: ['ciyu-filter', 'ciyu-editor', 'ciyu-creator'] },
     { label: '导入词语', path: 'pending/import-ciyu' },
     { label: '编辑例句', path: 'pending/examples' },

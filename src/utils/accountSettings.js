@@ -1,11 +1,7 @@
-import { reactive, ref, watch } from 'vue'
+import { reactive, ref } from 'vue'
 import router from '../router/index.js'
-import { request } from '../services/request.js'
-import { token, user } from './auth.js'
+import { getLocalLacKeyboardScheme, LAC_KEYBOARD_SCHEME_KEY } from './lacKeyboardScheme.js'
 
-const SYNC_KEY = 'yuzhang-account-settings-sync'
-const CHANNEL = 'yuzhang-account-settings'
-const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL)
 const LINGUISTIC_ROUTES = new Set([
   'PinyinTable', 'Search', 'HanziDetail', 'CiyuDetail', 'StudyQuestion',
   'TestPinyinAndIPA', 'HanziCreator', 'HanziFilter', 'HanziEditor',
@@ -14,6 +10,7 @@ const LINGUISTIC_ROUTES = new Set([
 ])
 
 export const pinyinSchemeRevision = ref(0)
+export const accountSettings = reactive({ lacKeyboardScheme: getLocalLacKeyboardScheme() })
 
 function refreshCurrentLinguisticView() {
   const route = router.currentRoute.value
@@ -21,108 +18,17 @@ function refreshCurrentLinguisticView() {
     pinyinSchemeRevision.value += 1
 }
 
-export const accountSettings = reactive({
-  lacKeyboardScheme: 'gon',
-  loading: false,
-  saving: false,
-  version: 0,
-  error: ''
-})
-
-let generation = 0
-let loadedToken = ''
-
-function announce(change) {
-  if (channel) channel.postMessage(change)
-  else localStorage.setItem(SYNC_KEY, JSON.stringify({...change, nonce: Date.now()}))
-}
-
-function acceptChange(data) {
-  if (accountSettings.saving) return
-  if (token.value && user.value?.id != null && data?.userId === user.value.id) {
-    const nextValue = data.value === 'yzc' ? 'yzc' : 'gon'
-    if (nextValue === accountSettings.lacKeyboardScheme) return
-    accountSettings.lacKeyboardScheme = nextValue
-    accountSettings.version = Number(data.version) || 0
-    refreshCurrentLinguisticView()
-  }
-}
-
-export async function refreshAccountSettings() {
-  const currentToken = token.value
-  const currentGeneration = ++generation
-  accountSettings.error = ''
-  if (!currentToken) {
-    loadedToken = ''
-    accountSettings.loading = false
-    accountSettings.lacKeyboardScheme = 'gon'
-    return
-  }
-  accountSettings.loading = true
-  if (loadedToken !== currentToken) {
-    accountSettings.lacKeyboardScheme = 'gon'
-    accountSettings.version = 0
-  }
-  try {
-    const data = await request('/api/user/settings')
-    if (currentGeneration !== generation || token.value !== currentToken) return
-    const nextValue = data?.lacKeyboardScheme === 'yzc' ? 'yzc' : 'gon'
-    if (loadedToken === currentToken && nextValue !== accountSettings.lacKeyboardScheme) {
-      refreshCurrentLinguisticView()
-    }
-    accountSettings.lacKeyboardScheme = nextValue
-    accountSettings.version = Number(data?.version) || 0
-    loadedToken = currentToken
-  } catch {
-    if (currentGeneration === generation) accountSettings.error = '设置加载失败，请稍后重试'
-  } finally {
-    if (currentGeneration === generation) accountSettings.loading = false
-  }
-}
-
-export async function setLacKeyboardScheme(value) {
-  if (!['gon', 'yzc'].includes(value) || accountSettings.saving) return
-  accountSettings.error = ''
-  if (!token.value) {
-    accountSettings.error = '登录后才能保存此设置'
-    return
-  }
-  accountSettings.saving = true
-  const currentToken = token.value
-  const previousValue = accountSettings.lacKeyboardScheme
+export function setLacKeyboardScheme(value) {
+  if (!['gon', 'yzc'].includes(value) || value === accountSettings.lacKeyboardScheme) return
+  localStorage.setItem(LAC_KEYBOARD_SCHEME_KEY, value)
   accountSettings.lacKeyboardScheme = value
-  try {
-    const data = await request('/api/user/settings', {
-      method: 'PATCH',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({lacKeyboardScheme: value, version: accountSettings.version})
-    })
-    if (token.value !== currentToken) return
-    accountSettings.lacKeyboardScheme = data?.lacKeyboardScheme === 'yzc' ? 'yzc' : 'gon'
-    accountSettings.version = Number(data?.version) || 0
-    if (user.value?.id != null) announce({userId: user.value.id, value: accountSettings.lacKeyboardScheme, version: accountSettings.version})
-    refreshCurrentLinguisticView()
-  } catch {
-    if (token.value === currentToken) {
-      accountSettings.lacKeyboardScheme = previousValue
-      await refreshAccountSettings()
-      accountSettings.error = '保存失败，请重试'
-    }
-  } finally {
-    accountSettings.saving = false
-  }
+  refreshCurrentLinguisticView()
 }
-
-watch(token, () => { void refreshAccountSettings() }, {immediate: true})
-
-channel?.addEventListener('message', event => acceptChange(event.data))
 
 window.addEventListener('storage', event => {
-  if (event.key === SYNC_KEY && event.newValue) {
-    try { acceptChange(JSON.parse(event.newValue)) } catch { /* Ignore malformed tab messages. */ }
-  }
-})
-
-window.addEventListener('focus', () => {
-  if (token.value && !accountSettings.saving) void refreshAccountSettings()
+  if (event.key !== LAC_KEYBOARD_SCHEME_KEY) return
+  const value = getLocalLacKeyboardScheme()
+  if (value === accountSettings.lacKeyboardScheme) return
+  accountSettings.lacKeyboardScheme = value
+  refreshCurrentLinguisticView()
 })

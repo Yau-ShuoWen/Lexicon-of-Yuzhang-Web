@@ -50,12 +50,6 @@ watch(() => [props.code, lang.value], fetchIntroduce, { immediate: true })
         <div class="decor-circle decor-1"></div>
         <div class="decor-circle decor-2"></div>
 
-        <!-- 波浪分割线 -->
-        <div class="wave-divider">
-          <svg data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 120" preserveAspectRatio="none">
-            <path d="M321.39,56.44c58-10.79,114.16-30.13,172-41.86,82.39-16.72,168.19-17.73,250.45-.39C823.78,31,906.67,72,985.66,92.83c70.05,18.48,146.53,26.09,214.34,3V0H0V120c6.43-1.63,12.87-3.23,19.3-4.85C95.53,95.53,192.64,74.52,321.39,56.44Z" class="shape-fill"></path>
-          </svg>
-        </div>
       </header>
 
       <!-- ===== 白色内容区（深色字） ===== -->
@@ -114,28 +108,6 @@ watch(() => [props.code, lang.value], fetchIntroduce, { immediate: true })
   background: rgba(255, 255, 255, 0.2);
   border: 1px solid rgba(255, 255, 255, 0.3);
   backdrop-filter: blur(4px);
-}
-
-/* ======== 波浪分割线样式 ======== */
-.wave-divider {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  overflow: hidden;
-  line-height: 0;
-  transform: rotate(180deg);
-}
-
-.wave-divider svg {
-  position: relative;
-  display: block;
-  width: calc(150% + 1.3px);
-  height: 40px;
-}
-
-.wave-divider .shape-fill {
-  fill: #FFFFFF;
 }
 
 /* ======== 白色主体 ======== */
@@ -207,8 +179,5 @@ watch(() => [props.code, lang.value], fetchIntroduce, { immediate: true })
     font-size: 14.5px;
   }
 
-  .wave-divider svg {
-    height: 30px;
-  }
 }
 </style>

@@ -1,4 +1,5 @@
 <script setup>
+import writingIcon from '../../assets/书写.svg'
 import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { showError } from "../../services/ToastService.js"
@@ -22,6 +23,22 @@ const query = computed(() => route.params.query)
 const notFound = ref(false)
 const isAdmin = computed(() => isAdminUser(user.value))
 const mandarinWords = computed(() => data.value?.relatedWords?.filter(word => Number(word.type) === 1) || [])
+const relatedWordsText = computed(() => {
+  const groups = new Map()
+  const addWord = (label, word) => {
+    if (!groups.has(label)) groups.set(label, [])
+    groups.get(label).push(word)
+  }
+  for (const word of mandarinWords.value) addWord(word.relationName, word)
+  for (const word of data.value?.synonyms || []) addWord('方言同义词', word)
+  const entries = [...groups].map(([label, words]) => ({
+    label,
+    text: words.map(word => `${word.word}${word.description ? `（${word.description}）` : ''}`).join('、')
+  }))
+  return entries.length === 1
+      ? entries[0].text
+      : entries.map(({label, text}) => `- ${label}：${text}`).join('\n')
+})
 const seoDescription = computed(() => data.value
     ? `${data.value.ciyu}的方言读音、释义和相关词语。`
     : '查询词语的方言读音、释义和相关词语。')
@@ -122,10 +139,7 @@ watch(
         <div class="detail-actions">
           <router-link v-if="isAdmin && data.id" class="detail-edit-button" aria-label="编辑词条" title="编辑词条"
                        :to="{name: 'CiyuEditor', params: {language, dialect, id: data.id}}">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-            </svg>
+            <img :src="writingIcon" alt="" aria-hidden="true" />
           </router-link>
           <SpecialTag :special="data.special" type="ciyu" :dialect="dialect"/>
         </div>
@@ -157,19 +171,10 @@ watch(
         </div>
       </div>
 
-      <div v-if="mandarinWords.length || data.synonyms?.length" class="block-note">
+      <div v-if="relatedWordsText" class="block-note">
         <div class="section">
           <h3 class="section-title">相关词语</h3>
-          <div class="mean-list">
-            <div v-for="(word, i) in mandarinWords" :key="`mandarin-${i}`" class="note-item">
-              <div class="note-item-left">{{ word.relationName }}</div>
-              <div>{{ word.word }}<span v-if="word.description">：{{ word.description }}</span></div>
-            </div>
-            <div v-for="(word, i) in data.synonyms" :key="`synonym-${i}`" class="note-item">
-              <div class="note-item-left">方言同义词</div>
-              <div>{{ word.word }}<span v-if="word.description">：{{ word.description }}</span></div>
-            </div>
-          </div>
+          <div v-formatted-text="relatedWordsText"/>
         </div>
       </div>
 
@@ -230,14 +235,9 @@ watch(
   background: #dcebd4;
 }
 
-.detail-edit-button svg {
+.detail-edit-button img {
   width: 23px;
   height: 23px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .pinyin-title {

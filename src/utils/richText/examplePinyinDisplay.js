@@ -1,5 +1,6 @@
 import { request } from '../../services/request.js'
 import { formatRichText } from '../textFormatter.js'
+import { getUserSettings } from '../userSettings.js'
 
 const cache = new Map()
 
@@ -25,10 +26,11 @@ export async function hydrateExamplePinyin(root, dialect) {
     element.innerHTML = formatRichText(`[${escaped}]`)
   }
   const language = window.location.pathname.split('/')[1]
+  const preferredNotation = getUserSettings().generalDialectPinyin
   for (const sentence of root.querySelectorAll('.rt-example-sentence[data-example-pinyin]')) {
-    const units = sentence.querySelectorAll('rt[data-raw-pinyin]')
+    const units = [...sentence.querySelectorAll('rt[data-raw-pinyin]')]
     if (!units.length) continue
-    const rawPhrase = [...units].map(unit => unit.dataset.rawPinyin).join(' ')
+    const rawPhrase = units.map(unit => unit.dataset.rawPinyin).join(' ')
     const key = `${language}:${dialect}:${rawPhrase}`
     if (!cache.has(key)) {
       try {
@@ -43,8 +45,14 @@ export async function hydrateExamplePinyin(root, dialect) {
     }
     const payload = cache.get(key)
     if (!payload) continue
-    for (const unit of units) {
+    let displayItems
+    try {
+      const pairs = JSON.parse(decodeURIComponent(payload)).pairs || []
+      displayItems = pairs.find(pair => pair.tag === preferredNotation)?.valueItems
+    } catch { /* 保留默认读音和弹窗。 */ }
+    for (const [index, unit] of units.entries()) {
       if (!unit.isConnected) continue
+      if (displayItems?.length === units.length && displayItems[index]) unit.innerHTML = displayItems[index]
       unit.classList.add('rt-pinyin-trigger')
       unit.dataset.pinyinData = payload
       unit.setAttribute('role', 'button')

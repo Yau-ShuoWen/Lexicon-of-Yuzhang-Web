@@ -1915,7 +1915,7 @@ const EditorExample = Node.create({
         element.spellcheck = false
         element.addEventListener('pointerdown', event => event.stopPropagation())
         element.addEventListener('input', () => {
-          const value = label === '读音' ? element.textContent.replace(/^\[|\]$/g, '') : element.innerText
+          const value = label === '读音' ? element.innerText.replace(/^\[|\]$/g, '') : element.innerText
           changed(value)
           showIssues()
         })
@@ -1941,20 +1941,35 @@ const EditorExample = Node.create({
         if (dom.classList.contains('rich-image-editor__example--editing')) render()
       }
       const display = () => {
-        const sentence = document.createElement('div')
+        const table = document.createElement('table')
+        table.className = 'rt-table rt-table-auto rt-table-left-header rt-example-table'
+        const body = document.createElement('tbody')
+        const displayRow = (label, content) => {
+          const tr = document.createElement('tr')
+          const th = document.createElement('th')
+          th.scope = 'row'
+          th.textContent = label
+          const td = document.createElement('td')
+          td.append(content)
+          tr.append(th, td)
+          body.append(tr)
+          return td
+        }
+        const sentence = document.createElement('span')
         sentence.className = 'rich-image-editor__example-sentence'
         sentence.innerHTML = exampleRubyHtml(draft)
-        const translation = document.createElement('div')
-        translation.className = 'rich-image-editor__example-translation'
-        const icon = document.createElement('img')
-        icon.className = 'rt-example-icon'
-        icon.src = BLOCKQUOTE_TAG_MAP.lt.icon
-        icon.alt = ''
-        icon.setAttribute('aria-hidden', 'true')
-        const translationText = document.createElement('span')
-        translationText.textContent = `例句：${draft.translation}`
-        translation.append(icon, translationText)
-        dom.append(translation, sentence)
+        const translation = document.createElement('span')
+        translation.textContent = draft.translation
+        displayRow('例句', translation).className = 'rich-image-editor__example-translation'
+        displayRow('说法', sentence)
+        table.append(body)
+        const frame = document.createElement('div')
+        frame.className = 'rt-table-shadow-frame'
+        const scroll = document.createElement('div')
+        scroll.className = 'rt-table-wrap'
+        scroll.append(table)
+        frame.append(scroll)
+        dom.append(frame)
         if (draft.supplement) {
           const supplement = document.createElement('div')
           supplement.className = 'rich-image-editor__example-supplement'
@@ -2797,17 +2812,21 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 .rich-image-editor__pinyin-dialog input { min-width: 2px; max-width: min(65vw, 500px); padding: 0; border: 0; outline: 0; background: transparent; font: inherit; }
 .rich-image-editor__pinyin-dialog button { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 2px; border: 0; background: transparent; cursor: pointer; }
 .rich-image-editor__pinyin-dialog button img { width: 14px; height: 14px; }
-.rich-image-editor :deep(.rich-image-editor__example) { box-sizing: border-box; width: 66.667%; max-width: 100%; margin: 10px 0; overflow: hidden; border: 1px solid #c4f1cb; border-left: 4px solid #1cb833; border-radius: 6px; background: #f7fff8; }
+.rich-image-editor :deep(.rich-image-editor__example) { box-sizing: border-box; width: 66.667%; max-width: 100%; margin: 10px 0; background: #fff; }
 @media (max-width: 640px) { .rich-image-editor :deep(.rich-image-editor__example) { width: 100%; } }
-.rich-image-editor :deep(.rich-image-editor__example-sentence) { padding: 5px 14px 7px; color: #205b32; font-size: 1.55em; font-weight: 700; line-height: 1.25; }
-.rich-image-editor :deep(.rich-image-editor__example-sentence rt) { display: block; color: #367d49; font-size: .65em; font-weight: 600; line-height: 1.15; }
-.rich-image-editor :deep(.rich-image-editor__example-sentence ruby) { display: inline-flex; flex-direction: column-reverse; align-items: center; margin-right: .18em; vertical-align: bottom; white-space: nowrap; }
+.rich-image-editor :deep(.rich-image-editor__example > .rt-table-shadow-frame) { margin: 0; }
+.rich-image-editor :deep(.rt-example-table) { table-layout: auto; }
+.rich-image-editor :deep(.rt-example-table th) { width: 1%; white-space: nowrap; }
+.rich-image-editor :deep(.rt-example-table tr:nth-child(2) td) { padding-top: 2px; }
+.rich-image-editor :deep(.rich-image-editor__example-sentence) { color: #333; font-size: 1.55em; font-weight: 700; line-height: 1.15; }
+.rich-image-editor :deep(.rich-image-editor__example-sentence rt) { display: block; color: #367d49; font-size: .65em; font-weight: 600; line-height: 1.05; }
+.rich-image-editor :deep(.rich-image-editor__example-sentence ruby) { display: inline-flex; flex-direction: column-reverse; align-items: center; margin-right: .18em; vertical-align: bottom; line-height: 1; white-space: nowrap; }
 .rich-image-editor :deep(.rich-image-editor__example-sentence rt .rt-pinyin) { font-size: 1em; }
 .rich-image-editor :deep(.rt-example-keyword) { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 .rich-image-editor :deep(.rich-image-editor__example-keyword) { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
 .rich-image-editor :deep(.rich-image-editor__example-related) { margin-top: 14px; color: #425347; font-size: .9em; }
-.rich-image-editor :deep(.rich-image-editor__example-translation) { display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #c4f1cb; color: #205b32; font-size: 1em; font-weight: 700; line-height: 1.5; }
-.rich-image-editor :deep(.rt-example-icon) { box-sizing: content-box; flex: none; width: 20px; height: 20px; padding: 2px; border-radius: 20%; background: #9be3a5; }
+.rich-image-editor :deep(.rich-image-editor__example-translation) { line-height: 1.5; white-space: pre-line; }
+.rich-image-editor :deep(.rich-image-editor__example-translation span), .rich-image-editor :deep(.rt-example-reading), .rich-image-editor :deep(.rt-example-word) { white-space: pre-line; }
 .rich-image-editor :deep(.rich-image-editor__example-supplement) { padding: 0 20px 14px; white-space: pre-line; }
 .rich-image-editor :deep(.rich-image-editor__example--editing) { display: table; width: fit-content; max-width: 100%; padding: 0; border: 0; border-radius: 0; }
 .rich-image-editor :deep(.rich-image-editor__example--editing table) { width: auto; max-width: 100%; border: 1px solid #b9cdbb; border-radius: 7px; border-collapse: separate; border-spacing: 0; overflow: hidden; }

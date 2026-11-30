@@ -2,7 +2,6 @@ import { consumeBlockquote } from './blockquote.js'
 import { getRouteContext, parseInline } from './inline.js'
 import { consumeTable } from './table.js'
 import { consumeExample, examplePinyinHtml, exampleRubyHtml } from './exampleBlock.js'
-import { BLOCKQUOTE_TAG_MAP } from '../blockquote.js'
 
 function renderExample(value) {
     const escape = text => String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -10,7 +9,7 @@ function renderExample(value) {
     const related = value.related.length
         ? `<div class="rt-example-related">相关词汇：${value.related.map(item => `${escape(item.word)} ${examplePinyinHtml(item.pinyin)}`).join('；')}</div>` : ''
     const supplement = value.supplement ? `<div class="rt-example-supplement">${escape(value.supplement)}</div>` : ''
-    return `<div class="rt-example"><div class="rt-example-translation"><img class="rt-example-icon" src="${BLOCKQUOTE_TAG_MAP.lt.icon}" alt="" aria-hidden="true"><span>例句：${escape(value.translation)}</span></div><div class="rt-example-sentence" data-example-pinyin="${escape(value.pinyin)}">${exampleRubyHtml(value)}</div>${supplement}${related}</div>`
+    return `<div class="rt-example"><div class="rt-table-shadow-frame"><div class="rt-table-wrap"><table class="rt-table rt-table-auto rt-table-left-header rt-example-table"><tbody><tr><th scope="row">例句</th><td class="rt-example-translation">${escape(value.translation)}</td></tr><tr><th scope="row">说法</th><td class="rt-example-sentence" data-example-pinyin="${escape(value.pinyin)}">${exampleRubyHtml(value)}</td></tr></tbody></table></div></div>${supplement}${related}</div>`
 }
 
 function splitStructuralLines(text) {

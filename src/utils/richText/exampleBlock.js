@@ -4,11 +4,13 @@ export function emptyExample() {
 
 export function encodeExample(value) {
   const readable = text => /[\r\n]/.test(text) || text.startsWith('"') ? JSON.stringify(text) : text
+  const pinyin = /[\r\n\[\]]/.test(value.pinyin)
+    ? value.pinyin.replace(/[\[\]]/g, '') : `[${value.pinyin}]`
   return ['{ex}',
     '|---$|---|',
     `|lj|${readable(value.translation)}|`,
     `|sf|${readable(value.word)}|`,
-    `|dy|[${value.pinyin.replace(/^\[|\]$/g, '')}]|`,
+    `|dy|${readable(pinyin)}|`,
     `|bc|${readable(value.supplement || '')}|`,
     '|#>| |',
     '{/ex}'].join('\n')
@@ -73,11 +75,13 @@ export function checkExample(value) {
 }
 
 export function recognizeExample(source) {
-  const rows = source.replace(/\r/g, '').split('\n').map(line => {
+  const rows = source.replace(/\r/g, '').split('\n').reduce((result, line) => {
     const cells = line.trim().startsWith('|') ? line.trim().split('|').slice(1, -1)
       : line.includes('\t') ? line.split('\t') : null
-    return cells?.length === 2 ? { key: cells[0].trim(), value: cells[1].trim() } : null
-  }).filter(Boolean)
+    if (cells?.length === 2) result.push({ key: cells[0].trim(), value: cells[1].trim() })
+    else if (result.length && line.trim()) result[result.length - 1].value += `\n${line.trim()}`
+    return result
+  }, [])
     .filter(row => !/^:?-{2,}/.test(row.key))
   if (!rows.some(row => ['说法', '說法', '读音', '讀音'].includes(row.key))) return null
   const result = emptyExample()
@@ -104,10 +108,11 @@ export function exampleRubyHtml(value) {
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   const syllables = value.pinyin.match(/[A-Za-z\p{Letter}\p{Mark}]+[0-9]*/gu) || []
   const count = [...value.word].filter(char => /\p{Script=Han}/u.test(char)).length
-  if (count !== syllables.length) return `<div class="rt-example-reading">${examplePinyinHtml(value.pinyin)}</div><div>${escape(value.word)}</div>`
+  if (count !== syllables.length) return `<div class="rt-example-reading">${examplePinyinHtml(value.pinyin)}</div><div class="rt-example-word">${escape(value.word)}</div>`
   let index = 0
   return exampleSegments(value.word, value.related).map(segment => [...segment.text].map(char => {
     const base = segment.keyword ? `<span class="rt-example-keyword">${escape(char)}</span>` : escape(char)
+    if (char === '\n') return '<br>'
     if (!/\p{Script=Han}/u.test(char)) return base
     const raw = syllables[index++]
     return `<ruby>${base}<rt data-raw-pinyin="${escape(raw)}">${escape(raw)}</rt></ruby>`

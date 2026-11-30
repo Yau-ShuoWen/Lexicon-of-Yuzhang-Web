@@ -9,7 +9,7 @@ function renderExample(value) {
     const related = value.related.length
         ? `<div class="rt-example-related">相关词汇：${value.related.map(item => `${escape(item.word)} ${examplePinyinHtml(item.pinyin)}`).join('；')}</div>` : ''
     const supplement = value.supplement ? `<div class="rt-example-supplement">${escape(value.supplement)}</div>` : ''
-    return `<div class="rt-example"><div class="rt-example-sentence" data-example-pinyin="${escape(value.pinyin)}">${exampleRubyHtml(value)}</div><div class="rt-example-translation">${escape(value.translation)}</div>${supplement}${related}</div>`
+    return `<div class="rt-example"><div class="rt-table-shadow-frame"><div class="rt-table-wrap"><table class="rt-table rt-table-auto rt-table-left-header rt-example-table"><tbody><tr><th scope="row">例句</th><td class="rt-example-translation">${escape(value.translation)}</td></tr><tr><th scope="row">说法</th><td class="rt-example-sentence" data-example-pinyin="${escape(value.pinyin)}">${exampleRubyHtml(value)}</td></tr></tbody></table></div></div>${supplement}${related}</div>`
 }
 
 function splitStructuralLines(text) {
@@ -100,6 +100,11 @@ function joinParts(parts) {
         const next = parts[cursor]
         if (!next) break
 
+        if (part.kind === 'example' && next.kind === 'example') {
+            html += '<div class="rt-example-gap"></div>'
+            index += blankCount
+            continue
+        }
         if (part.kind === 'blockquote' && next.kind === 'blockquote') {
             html += '<div class="rt-blockquote-gap"></div>'
             index += blankCount

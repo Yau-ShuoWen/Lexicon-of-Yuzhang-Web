@@ -766,6 +766,7 @@
 
     color: var(--color-text, #333333);
     font-weight: 600;
+    vertical-align: middle;
     background: #f5f8f5;
 }
 

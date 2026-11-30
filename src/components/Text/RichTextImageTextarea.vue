@@ -2928,8 +2928,8 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 .rich-image-editor :deep(.rich-image-editor__table td.rich-image-editor__cell--nowrap) { width: 1%; min-width: 2em; white-space: nowrap; }
 .rich-image-editor :deep(.rich-image-editor__table td.rich-image-editor__cell--normal) { min-width: 7em; }
 .rich-image-editor :deep(.rich-image-editor__table td.rich-image-editor__cell--long) { min-width: 16em; }
-.rich-image-editor :deep(.rich-image-editor__table[data-has-header="true"] tr:first-child td) { font-weight: 600; background: #f5f8f5; }
-.rich-image-editor :deep(.rich-image-editor__table[data-left-header="true"] tr td:first-child) { font-weight: 600; background: #f5f8f5; }
+.rich-image-editor :deep(.rich-image-editor__table[data-has-header="true"] tr:first-child td) { font-weight: 600; vertical-align: middle; background: #f5f8f5; }
+.rich-image-editor :deep(.rich-image-editor__table[data-left-header="true"] tr td:first-child) { font-weight: 600; vertical-align: middle; background: #f5f8f5; }
 .rich-image-editor :deep(.rich-image-editor__body p:not([data-list-type="ordered"])) { counter-set: rich-editor-ordered 0; }
 .rich-image-editor :deep(.rich-image-editor__body p[data-list-type="ordered"]) { counter-increment: rich-editor-ordered; }
 .rich-image-editor :deep(.rich-image-editor__list-marker) { display: inline-block; width: 1.1em; white-space: nowrap; vertical-align: baseline; }

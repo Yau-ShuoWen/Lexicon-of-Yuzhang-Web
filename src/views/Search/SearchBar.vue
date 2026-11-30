@@ -91,10 +91,15 @@ const handleSearch = () => {
  * 随机
  */
 const handleRandom = () => {
+  let draw
+  do {
+    draw = String(Math.floor(Math.random() * 900) + 100)
+  } while (draw === route.query.draw)
   router.push({
     path: `/${language.value}/${dialect.value}/dict/search`,
     query: {
-      q: 'random'
+      q: 'random',
+      draw
     }
   })
 }

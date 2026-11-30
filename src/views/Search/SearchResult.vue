@@ -4,7 +4,7 @@ import rightIcon from '../../assets/icons/to-right.svg'
 import leftIcon from '../../assets/icons/to-left.svg'
 import refreshIcon from '../../assets/icons/refresh.svg'
 import { ref, computed, nextTick, onActivated, watch } from 'vue'
-import { onBeforeRouteLeave, useRoute } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { showError } from "../../services/ToastService.js";
 import { useI18n } from 'vue-i18n'
 import { useHead } from '@vueuse/head'
@@ -17,6 +17,7 @@ defineOptions({name: 'SearchResult'})
 const {t} = useI18n()
 
 const route = useRoute()
+const router = useRouter()
 
 const searchQuery = ref('')
 const results = ref([])
@@ -69,8 +70,11 @@ const handleSearch = async (query, searchKey) => {
     const params = new URLSearchParams({
       query: query.trim()
     })
+    const random = query.trim() === 'random'
+    if (random) params.set('draw', String(route.query.draw || Math.floor(Math.random() * 900) + 100))
 
-    results.value = await request(`/api/search/${language.value}/${dialect.value}/query?${params}`)
+    results.value = await request(`/api/search/${language.value}/${dialect.value}/query?${params}`,
+      random ? {cache: 'no-store'} : {})
 
     // 空结果由页面统一展示。
   } catch (err) {
@@ -95,11 +99,11 @@ const shouldShowEndTip = computed(() => {
  * 路由变化驱动搜索
  */
 watch(
-    () => [route.name, route.query.q, route.params.language, route.params.dialect],
-    ([routeName, newQuery, newLanguage, newDialect]) => {
+    () => [route.name, route.query.q, route.query.draw, route.params.language, route.params.dialect],
+    ([routeName, newQuery, draw, newLanguage, newDialect]) => {
       if (routeName !== 'Search' || typeof newQuery !== 'string' || !newQuery.trim()) return
 
-      const searchKey = `${newLanguage}/${newDialect}/${newQuery.trim()}`
+      const searchKey = `${newLanguage}/${newDialect}/${newQuery.trim()}${newQuery.trim() === 'random' ? `/${draw || ''}` : ''}`
       searchQuery.value = newQuery
 
       if (searchKey !== lastSearchKey.value) {
@@ -134,14 +138,18 @@ const loadMoreExtraResults = () => {
  */
 const handleRetry = () => {
   if (searchQuery.value.trim()) {
-    const searchKey = `${language.value}/${dialect.value}/${searchQuery.value.trim()}`
+    const searchKey = `${language.value}/${dialect.value}/${searchQuery.value.trim()}${isRandom.value ? `/${route.query.draw || ''}` : ''}`
     handleSearch(searchQuery.value, searchKey)
   }
 }
 
 const handleRandomAgain = () => {
   randomSpinCount.value += 1
-  handleRetry()
+  let draw
+  do {
+    draw = String(Math.floor(Math.random() * 900) + 100)
+  } while (draw === route.query.draw)
+  router.push({query: {...route.query, q: 'random', draw}})
 }
 
 const getResultLink = (result) => {

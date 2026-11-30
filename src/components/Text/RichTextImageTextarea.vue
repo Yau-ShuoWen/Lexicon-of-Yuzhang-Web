@@ -2057,6 +2057,12 @@ const EditorExample = Node.create({
         showIssues()
       }
       render()
+      const stopDisabledWatch = watch(() => props.disabled, () => {
+        dom.querySelectorAll('[role="textbox"]').forEach(element => {
+          element.contentEditable = String(!props.disabled)
+        })
+        dom.querySelectorAll('button').forEach(element => { element.disabled = props.disabled })
+      }, { flush: 'sync' })
       dom.addEventListener('dblclick', event => {
         if (editing || props.disabled) return
         event.preventDefault()
@@ -2077,7 +2083,7 @@ const EditorExample = Node.create({
         draft = structuredClone(current.attrs.value)
         render()
         return true
-      }, stopEvent: event => dom.contains(event.target), ignoreMutation: () => true }
+      }, destroy: stopDisabledWatch, stopEvent: event => dom.contains(event.target), ignoreMutation: () => true }
     }
   }
 })

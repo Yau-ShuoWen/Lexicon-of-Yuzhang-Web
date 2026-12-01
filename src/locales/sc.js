@@ -195,7 +195,7 @@ export default {
 
         pronun: {
             pronun_and_type: '读音和类型',
-            correspond_mdr: '对应普通话读音'
+            correspond_mdr: '普通话'
         },
     },
     about: {

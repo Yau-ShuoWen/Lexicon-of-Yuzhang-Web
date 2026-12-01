@@ -5,7 +5,6 @@ import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useHead } from '@vueuse/head'
 import SpecialTag from '../../components/Status/SpecialTag.vue'
-import PinyinHelpButton from '../../components/Text/PinyinHelpButton.vue'
 import { showError } from '../../services/ToastService.js'
 import { isAdminUser, user } from '../../utils/auth.js'
 import { HTTP_CODE, request } from '../../services/request.js'
@@ -110,15 +109,6 @@ watch(() => route.params.query, fetchHanzi, {immediate: true})
           <SpecialTag :special="data.special" type="hanzi" :dialect="dialect"/>
         </div>
         <div class="hanzi-char" v-formatted-text="data.hanzi"/>
-        <div class="pinyin-summary">
-          <span v-for="(item,index) in data.pinyin" :key="index" class="summary-item"
-                v-formatted-text="item.pinyin"/>
-          <PinyinHelpButton :initial-pinyin-block="data.initialPinyinBlock" />
-        </div>
-        <div v-if="data.similar?.length" class="similar-row">
-          <span>{{ language === 'sc' ? '相似字：' : '相似字：' }}</span>
-          <span v-for="(item,index) in data.similar" :key="index" v-formatted-text="item"/>
-        </div>
       </div>
 
       <div v-if="data.pinyin?.length" class="block-pronunciation">
@@ -126,14 +116,14 @@ watch(() => route.params.query, fetchHanzi, {immediate: true})
         <div class="pronunciation-list">
           <div v-for="(item,index) in data.pinyin" :key="index" class="pronunciation-item">
             <div class="pronunciation-head">
-              <span class="pronunciation-pinyin" v-formatted-text="item.pinyin"/>
+              <span class="pronunciation-pinyin" v-formatted-text="item.pinyinBlock || item.pinyin"/>
               <span class="pronunciation-tag" v-formatted-text="item.tag"/>
             </div>
             <div v-if="item.mandarin?.length" class="mandarin-row">
               <span class="mandarin-label">{{ $t('linguistic.pronun.correspond_mdr') }}：</span>
               <span v-for="(mandarin,mandarinIndex) in item.mandarin" :key="mandarinIndex"
                     class="mandarin-item">
-                <span v-if="showMandarinPinyin" class="mandarin-script" v-formatted-text="mandarin.pinyin"/>
+                <span v-if="showMandarinPinyin" class="mandarin-script mandarin-pinyin" v-formatted-text="mandarin.pinyin"/>
                 <span v-if="showMandarinPinyin && showMandarinZhuyin" class="mandarin-divider" aria-hidden="true">/</span>
                 <span v-if="showMandarinZhuyin" class="mandarin-script mandarin-zhuyin" v-formatted-text="mandarin.zhuyin"/>
               </span>
@@ -141,7 +131,7 @@ watch(() => route.params.query, fetchHanzi, {immediate: true})
             <div v-if="item.words?.length" class="word-capsules">
               <router-link v-for="word in item.words" :key="word.id" class="word-item"
                            :to="`/${language}/${dialect}/dict/c/${encodeURIComponent(word.word)}`">
-                <span v-formatted-text="word.word"/>
+                <span class="word-item-text" v-formatted-text="word.word"/>
               </router-link>
             </div>
           </div>
@@ -233,38 +223,9 @@ watch(() => route.params.query, fetchHanzi, {immediate: true})
 
 .hanzi-char {
   font-size: 56px;
-  font-weight: 400;
+  font-weight: 700;
   color: var(--color-primary-dark);
   letter-spacing: .05em
-}
-
-.pinyin-summary {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin: 8px 0 16px;
-  padding-bottom: 14px;
-  border-bottom: 0
-}
-
-.summary-item {
-  font-size: 26px;
-  font-weight: 700;
-  color: #1e5721
-}
-
-.summary-item + .summary-item::before {
-  content: '／';
-  margin-right: 10px;
-  color: var(--color-text-light)
-}
-
-.similar-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  color: var(--color-text-light);
-  margin-bottom: 8px
 }
 
 .section-title {
@@ -342,8 +303,9 @@ watch(() => route.params.query, fetchHanzi, {immediate: true})
 }
 
 .mandarin-label {
-  font-size: 14px;
-  color: var(--color-text-light)
+  font-size: 1rem;
+  color: var(--color-text);
+  font-weight: 400
 }
 
 .mandarin-item {
@@ -365,6 +327,11 @@ watch(() => route.params.query, fetchHanzi, {immediate: true})
 .mandarin-script * {
   font-family: inherit;
   line-height: inherit
+}
+
+.mandarin-pinyin,
+.mandarin-pinyin * {
+  font-family: 'Pinyin AG', 'Cambria', serif;
 }
 
 .mandarin-divider {
@@ -454,9 +421,6 @@ watch(() => route.params.query, fetchHanzi, {immediate: true})
     grid-template-columns:1fr
   }
 
-  .summary-item {
-    font-size: 23px
-  }
 }
 
 </style>

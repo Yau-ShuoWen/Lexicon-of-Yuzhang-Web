@@ -20,6 +20,8 @@
 }
 
 .dictionary-detail-style .detail-main-card {
+    padding-top: 18px;
+    padding-bottom: 18px;
     padding-right: 76px;
 }
 
@@ -138,25 +140,38 @@
 }
 
 .dictionary-detail-style .word-item {
+    display: inline;
     padding: 0;
     border: 0;
     border-radius: 0;
     background: transparent;
     color: #245c35;
     font-weight: 600;
+    line-height: inherit;
     box-shadow: none;
 }
 
 .dictionary-detail-style .word-item:hover,
 .dictionary-detail-style .word-item:focus-visible {
     background: transparent;
+    text-decoration: none;
+}
+
+.dictionary-detail-style .word-item:hover .word-item-text,
+.dictionary-detail-style .word-item:focus-visible .word-item-text {
     text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 .dictionary-detail-style .word-item + .word-item::before {
     content: '·';
-    margin-right: 8px;
+    margin-right: 4px;
     color: #9aafa0;
+    text-decoration: none;
+}
+
+.dictionary-detail-style .word-capsules {
+    column-gap: 4px;
 }
 
 .detail-ready {

@@ -4,8 +4,7 @@ export function emptyExample() {
 
 export function encodeExample(value) {
   const readable = text => /[\r\n]/.test(text) || text.startsWith('"') ? JSON.stringify(text) : text
-  const pinyin = /[\r\n\[\]]/.test(value.pinyin)
-    ? value.pinyin.replace(/[\[\]]/g, '') : `[${value.pinyin}]`
+  const pinyin = `[${value.pinyin.replace(/^\[|\]$/g, '')}]`
   return ['{ex}',
     '|---$|---|',
     `|lj|${readable(value.translation)}|`,
@@ -21,7 +20,7 @@ export function decodeExample(source) {
     try {
       const value = emptyExample()
       for (const line of source.split('\n').slice(1, -1)) {
-        if (line === '|---$|---|' || line.startsWith('|#>|')) continue
+        if (line === '|---$|---|' || line === '|---|---|' || line.startsWith('|#>|')) continue
         const row = line.match(/^\|(lj|sf|dy|bc)\|([\s\S]*)\|$/)
         if (row) {
           const raw = row[2]

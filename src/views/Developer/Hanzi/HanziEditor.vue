@@ -7,6 +7,7 @@ import LoadingIcon from '../../../components/Status/LoadingIcon.vue'
 import ScTcEditorLab from '../../../components/Text/ScTcEditorLab.vue'
 import HanziSortable from './HanziSortable.vue'
 import RichText from '../../../components/Text/RichText.vue'
+import PinyinOnlyEditor from '../../../components/Text/PinyinOnlyEditor.vue'
 import {showError, showSuccess} from '../../../services/ToastService.js'
 import {confirm} from '../../../services/confirmService.js'
 import {getToken} from '../../../utils/auth.js'
@@ -265,12 +266,7 @@ onMounted(() => loadHanzi(route.params.id))
                         @change="e => item.tag=JSON.parse(e.target.value)">
                   <option v-for="opt in tagOptions" :key="opt.sc" :value="JSON.stringify(opt)">{{ opt[language] }}</option>
                 </select></label>
-                <label class="pinyin-control"><input v-model="item.pinyin" class="form-control pinyin-input" type="text" aria-label="方言拼音"></label>
-                <span class="pinyin-arrow" aria-hidden="true">→</span>
-                <div class="pinyin-control"><div class="pinyin-preview">
-                  <RichText v-if="item.pinyin" :language="language.toString()" :dialect="dialect.toString()" :all-pinyin="true"
-                            :model-value="item.pinyin" :plain="true"/>
-                </div></div>
+                <PinyinOnlyEditor v-model="item.pinyin" :language="language.toString()" :dialect="dialect.toString()" />
               </div>
 
               <div class="mandarin-line">
@@ -392,18 +388,12 @@ onMounted(() => loadHanzi(route.params.id))
 .pinyin-item { min-width: 0; }
 .array-item { display: flex; align-items: center; gap: 10px; min-width: 0; margin-bottom: 10px; }
 .array-item input { padding: 7px 10px; }
-.pinyin-input-row { display: grid; grid-template-columns: 158px 120px 18px 150px; align-items: center; }
+.pinyin-input-row { display: grid; grid-template-columns: 158px minmax(0, 1fr); align-items: start; }
 .pinyin-control { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
 .pinyin-tag-control { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pinyin-tag-icon { flex: none; width: 19px; height: 19px; }
 .pinyin-tag-control select { flex: 1; }
 .pinyin-input-row select { width: 100%; min-width: 0; height: 36px; border: 1px solid #c8d2ca; border-radius: 6px; }
-.pinyin-input { box-sizing: border-box; width: 100%; min-width: 0; height: 36px; border: 1px solid #c8d2ca; border-radius: 6px; background: #fff; box-shadow: none; outline: none; }
-.pinyin-input:focus, .pinyin-input:focus-visible { border-color: #6f8775; box-shadow: none; outline: none; }
-.pinyin-arrow { color: var(--color-text-light); text-align: center; }
-.pinyin-preview { box-sizing: border-box; display: flex; align-items: center; min-width: 0; height: 36px; padding: 2px 9px; border: 1px solid #c8d2ca; border-radius: 6px; background: #fff; color: var(--color-text); overflow: hidden; }
-.pinyin-preview :deep(.result) { min-width: 0; line-height: 1.2; white-space: nowrap; }
-.pinyin-preview :deep(.rt-pinyin) { line-height: 1.2; }
 .note-item { display: grid; grid-template-columns: minmax(140px, 190px) minmax(0, 1fr); align-items: start; gap: 14px; min-width: 0; }
 .similar-item { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: start; gap: 10px; min-width: 0; }
 .similar-number { padding-top: 9px; color: var(--color-text-light); font-size: 14px; text-align: center; }
@@ -455,13 +445,13 @@ onMounted(() => loadHanzi(route.params.id))
   .basic-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .entry-identity { grid-column: 1 / -1; }
   .array-item:not(.pinyin-input-row) { align-items: stretch; flex-direction: column; }
-  .pinyin-input-row { grid-template-columns: 138px minmax(80px, 120px) 18px minmax(90px, 150px); }
+  .pinyin-input-row { grid-template-columns: 138px minmax(0, 1fr); }
   .note-item { grid-template-columns: minmax(0, 1fr); }
   .note-modal { padding: 18px; }
   .mandarin-line { align-items: flex-start; }
 }
 @media (max-width: 440px) {
-  .pinyin-input-row { grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr); }
+  .pinyin-input-row { grid-template-columns: minmax(0, 1fr); }
   .pinyin-input-row .pinyin-tag-control { grid-column: 1 / -1; }
 }
 </style>

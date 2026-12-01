@@ -9,6 +9,7 @@ import ScTcEditorLab from "../../../components/Text/ScTcEditorLab.vue";
 import HanziSortable from '../Hanzi/HanziSortable.vue'
 import { showError, showSuccess } from "../../../services/ToastService.js";
 import RichText from "../../../components/Text/RichText.vue";
+import PinyinOnlyEditor from '../../../components/Text/PinyinOnlyEditor.vue'
 import { useHead } from '@vueuse/head'
 import CopyButton from "../../../components/Button/CopyButton.vue";
 import { getToken } from "../../../utils/auth.js";
@@ -232,12 +233,7 @@ onMounted(() => {
       <div class="form-section">
         <h3>{{ t('ciyu_editor.pinyin') }}</h3>
         <div class="array-item pinyin-input-row">
-          <input class="form-control pinyin-input" type="text" v-model="updateData.mainPy" :aria-label="t('ciyu_editor.pinyin')">
-          <span v-if="updateData.mainPy" class="pinyin-arrow" aria-hidden="true">→</span>
-          <div v-if="updateData.mainPy" class="pinyin-preview">
-            <RichText :language="language.toString()" :dialect="dialect.toString()" :all-pinyin="true"
-                      :model-value="updateData.mainPy.toString()" :plain="true"/>
-          </div>
+          <PinyinOnlyEditor v-model="updateData.mainPy" :language="language.toString()" :dialect="dialect.toString()" />
         </div>
       </div>
 
@@ -467,13 +463,7 @@ onMounted(() => {
 .rich-modal--editor :deep(.lab-editor) { padding: 24px; border: 1px solid #d8ded9; border-radius: 16px; box-shadow: 0 18px 50px #1126184d; }
 .rich-modal__footer { margin-top: 20px; padding-top: 14px; border-top: 1px solid #e0e9e2; }
 .rich-modal__footer button { padding: 7px 11px; border: 1px solid #b7d1bc; border-radius: 7px; background: #f5faf5; color: #326d3b; cursor: pointer; }
-.pinyin-input-row { display: grid; grid-template-columns: minmax(0,1fr) 18px minmax(120px,.6fr); }
-.pinyin-input { box-sizing: border-box; width: 100%; min-width: 0; height: 36px; padding: 4px 9px; border: 1px solid #c8d2ca; border-radius: 6px; background: #fff; box-shadow: none; outline: none; }
-.pinyin-input:focus, .pinyin-input:focus-visible { border-color: #6f8775; box-shadow: none; outline: none; }
-.pinyin-arrow { color: var(--color-text-light); text-align: center; }
-.pinyin-preview { box-sizing: border-box; display: flex; align-items: center; min-width: 0; height: 36px; padding: 2px 9px; border: 1px solid #c8d2ca; border-radius: 6px; background: #fff; color: var(--color-text); overflow: hidden; }
-.pinyin-preview :deep(.result) { min-width: 0; line-height: 1.2; white-space: nowrap; }
-.pinyin-preview :deep(.rt-pinyin) { line-height: 1.2; }
+.pinyin-input-row { display: block; }
 .word-link { color: var(--color-primary-dark); text-decoration: none; }
 .word-link:hover { text-decoration: underline; }
 @media (max-width: 1100px) {
@@ -491,6 +481,5 @@ onMounted(() => {
   .rich-modal--editor :deep(.lab-editor) { padding: 18px; }
   .similar-modal { width: 100%; max-height: 90dvh; gap: 12px; }
   .similar-modal label > .middle-input { width: 100%; }
-  .pinyin-input-row { grid-template-columns: minmax(0,1fr) 18px minmax(90px,.6fr); }
 }
 </style>

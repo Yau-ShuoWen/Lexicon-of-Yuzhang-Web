@@ -56,6 +56,20 @@ let measureFrame = 0
 let measureRevision = 0
 let observedWidth = 0
 
+function observeNav() {
+  resizeObserver?.disconnect()
+  observedWidth = 0
+  if (!navElement.value) return
+  resizeObserver ??= new ResizeObserver(([entry]) => {
+    const width = entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width
+    if (width === observedWidth) return
+    observedWidth = width
+    scheduleMeasure()
+  })
+  resizeObserver.observe(navElement.value)
+  scheduleMeasure()
+}
+
 function requiredWidth(nav) {
   const style = getComputedStyle(nav)
   const links = nav.querySelector('.ysw-links')
@@ -92,21 +106,14 @@ function closeMenu(event) {
 onMounted(() => {
   document.addEventListener('pointerdown', closeMenu)
   document.addEventListener('keydown', closeMenu)
-  if (navElement.value) {
-    resizeObserver = new ResizeObserver(([entry]) => {
-      const width = entry.borderBoxSize?.[0]?.inlineSize ?? entry.contentRect.width
-      if (width === observedWidth) return
-      observedWidth = width
-      scheduleMeasure()
-    })
-    resizeObserver.observe(navElement.value)
-    document.fonts?.ready.then(scheduleMeasure)
-    scheduleMeasure()
-  }
+  window.addEventListener('resize', scheduleMeasure)
+  document.fonts?.ready.then(scheduleMeasure)
+  observeNav()
 })
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', closeMenu)
   document.removeEventListener('keydown', closeMenu)
+  window.removeEventListener('resize', scheduleMeasure)
   resizeObserver?.disconnect()
   cancelAnimationFrame(measureFrame)
 })
@@ -120,6 +127,7 @@ watch(pinyinSchemeRevision, async () => {
 
 watch(() => route.fullPath, () => { retainedHeight.value = ''; menuOpen.value = false })
 watch(() => route.params.language, scheduleMeasure)
+watch(navElement, observeNav, { flush: 'post' })
 </script>
 
 <style scoped>

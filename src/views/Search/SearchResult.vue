@@ -171,7 +171,7 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
 </script>
 
 <template>
-  <div class="narrow-layout search-results-layout">
+  <div class="narrow-layout search-results-layout" :class="{'random-results-layout': isRandom}">
 
     <div class="nav-button-wrapper">
       <router-link class="search-back-button" :to="getPath('home')">
@@ -190,8 +190,31 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
     </div>
 
 
-    <div v-if="loading" class="results-section search-result-skeleton" aria-hidden="true">
-      <div v-for="index in (isRandom ? 1 : 4)" :key="index" class="search-result-item skeleton-result-card">
+    <div v-if="loading && isRandom" class="results-section random-skeleton" aria-hidden="true">
+      <div class="results-list hanzi-results-list">
+        <div v-for="index in 3" :key="`hanzi-${index}`" class="search-result-item hanzi-item skeleton-result-card">
+          <div class="result-content">
+            <div class="result-main">
+              <div class="skeleton-line skeleton-title-line shimmer"/>
+              <div class="skeleton-line skeleton-explain-line shimmer"/>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="results-list random-word-list">
+        <div v-for="index in 4" :key="`word-${index}`" class="search-result-item ciyu-item skeleton-result-card">
+          <div class="result-content">
+            <div class="result-main">
+              <div class="skeleton-line skeleton-title-line shimmer"/>
+              <div class="skeleton-line skeleton-explain-line shimmer"/>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div v-else-if="loading" class="results-section search-result-skeleton" aria-hidden="true">
+      <div v-for="index in 4" :key="index" class="search-result-item skeleton-result-card">
         <div class="result-content">
           <div class="result-main">
             <div class="skeleton-line skeleton-title-line shimmer"/>
@@ -405,6 +428,20 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
 .random-again-button .search-action-button__icon path { fill: currentColor; stroke: none; }
 .random-icon-spin img { transform-origin: 50% 50%; animation: randomIconFlick .8s cubic-bezier(.16, .82, .28, 1) both; }
 @keyframes randomIconFlick { to { transform: rotate(360deg); } }
+.random-results-layout .hanzi-results-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.random-results-layout .results-list:not(.hanzi-results-list) { gap: 12px; }
+.random-results-layout .word-results-after-hanzi, .random-word-list { margin-top: 28px; }
+.random-results-layout .search-result-item { box-shadow: none; border: 1px solid rgba(46, 72, 53, .09); }
+.random-results-layout .hanzi-item .result-content { min-height: 104px; }
+.random-results-layout .ciyu-item .result-content { min-height: 86px; }
+.random-skeleton .skeleton-result-card { box-shadow: none; }
+.random-skeleton .hanzi-item.skeleton-result-card { background: #dcebd0; }
+.random-skeleton .ciyu-item.skeleton-result-card { background: #e0ebf4; }
+.random-skeleton .skeleton-line { background: rgba(65, 91, 72, .16); }
+.random-skeleton .hanzi-item .skeleton-title-line { width: 42%; }
+.random-skeleton .hanzi-item .skeleton-explain-line { width: 74%; }
+.random-skeleton .ciyu-item .skeleton-title-line { width: 28%; }
+.random-skeleton .ciyu-item .skeleton-explain-line { width: 48%; }
 
 .results-list {
   display: flex;
@@ -680,8 +717,14 @@ const wordRelation = result => result.tag === 'ciyu' && result.info?.relatedWord
   .search-results-layout { max-width: 900px; }
   .hanzi-results-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+@media (min-width: 601px) and (max-width: 800px) {
+  .random-results-layout .hanzi-results-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 600px) {
   .hanzi-results-list { grid-template-columns: minmax(0, 1fr); }
+  .random-results-layout .hanzi-results-list { grid-template-columns: minmax(0, 1fr); }
+  .random-results-layout .hanzi-item .result-content { min-height: 70px; }
+  .random-results-layout .word-results-after-hanzi, .random-word-list { margin-top: 18px; }
   .hanzi-item .result-main { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
   .hanzi-item .result-explain { font-size: 16px; }
   .hanzi-item .result-content { align-items: center; min-height: 68px; padding: 12px 16px; }

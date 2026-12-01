@@ -1906,6 +1906,50 @@ const EditorExample = Node.create({
       let draft = structuredClone(node.attrs.value)
       let savedSource = encodeExample(node.attrs.value)
       let editing = !draft.word && !draft.pinyin && !draft.translation
+      let readingPreviewVersion = 0
+      let readingPreviewTimer = null
+      const readingPreview = document.createElement('div')
+      readingPreview.className = 'rich-image-editor__pinyin-preview rich-image-editor__example-reading-preview'
+      readingPreview.hidden = true
+      const readingDisplay = document.createElement('div')
+      readingDisplay.className = 'rich-image-editor__example-reading-display'
+      readingDisplay.setAttribute('role', 'button')
+      readingDisplay.tabIndex = 0
+      const refreshReadingPreview = () => {
+        const version = ++readingPreviewVersion
+        clearTimeout(readingPreviewTimer)
+        const raw = draft.pinyin.trim()
+        if (!raw) { readingPreview.replaceChildren(); readingDisplay.replaceChildren(); return }
+        readingPreviewTimer = setTimeout(async () => {
+          const text = raw.split(/\r?\n/).map(line => `[${line}]`).join('\n')
+          try {
+            const route = getRouteContext()
+            const language = props.pinyinLanguage || route.language
+            const dialect = props.pinyinDialect || route.dialect
+            const result = await request(`/api/proofread/check/${language}/${dialect}`, {
+              method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+              body: new URLSearchParams({ text })
+            })
+            if (version === readingPreviewVersion && editing) {
+              readingPreview.innerHTML = formatRichText(result.right || text)
+              readingDisplay.innerHTML = readingPreview.innerHTML
+              for (const root of [readingPreview, readingDisplay]) {
+                root.querySelectorAll('.rt-pinyin-trigger').forEach(trigger => {
+                  trigger.classList.remove('rt-pinyin-trigger')
+                  trigger.removeAttribute('role')
+                  trigger.removeAttribute('tabindex')
+                  trigger.removeAttribute('data-pinyin-data')
+                })
+              }
+            }
+          } catch {
+            if (version === readingPreviewVersion && editing) {
+              readingPreview.textContent = raw
+              readingDisplay.textContent = raw
+            }
+          }
+        }, 250)
+      }
       const input = (value, label, changed) => {
         const element = document.createElement('div')
         element.textContent = value
@@ -1914,10 +1958,34 @@ const EditorExample = Node.create({
         element.setAttribute('aria-label', label)
         element.spellcheck = false
         element.addEventListener('pointerdown', event => event.stopPropagation())
+        if (label === '读音') {
+          element.addEventListener('focus', () => {
+            readingPreview.hidden = false
+            readingDisplay.hidden = true
+            element.hidden = false
+            refreshReadingPreview()
+          })
+          element.addEventListener('blur', () => {
+            readingPreview.hidden = true
+            readingDisplay.hidden = false
+            element.hidden = true
+          })
+          const allowed = /^[\p{L}\p{M}0-9\s]*$/u
+          element.addEventListener('beforeinput', event => {
+            if (event.data && !allowed.test(event.data)) event.preventDefault()
+          })
+          element.addEventListener('paste', event => {
+            const text = event.clipboardData?.getData('text/plain') || ''
+            if (allowed.test(text)) return
+            event.preventDefault()
+            document.execCommand('insertText', false, [...text].filter(char => allowed.test(char)).join(''))
+          })
+        }
         element.addEventListener('input', () => {
           const value = label === '读音' ? element.innerText.replace(/^\[|\]$/g, '') : element.innerText
           changed(value)
           showIssues()
+          if (label === '读音') refreshReadingPreview()
         })
         return element
       }
@@ -1936,6 +2004,8 @@ const EditorExample = Node.create({
         const position = getPos()
         const current = editor.value?.state.doc.nodeAt(position)
         if (current?.type.name !== 'editorExample') return
+        ++readingPreviewVersion
+        clearTimeout(readingPreviewTimer)
         editing = false
         editor.value.view.dispatch(editor.value.state.tr.setNodeMarkup(position, undefined, { value: structuredClone(draft) }))
         if (dom.classList.contains('rich-image-editor__example--editing')) render()
@@ -2018,15 +2088,37 @@ const EditorExample = Node.create({
           const th = document.createElement('th')
           th.textContent = key
           const td = document.createElement('td')
-          if (key === '读音') td.append(document.createTextNode('['))
           td.append(input(value, key, change))
-          if (key === '读音') td.append(document.createTextNode(']'))
           tr.append(th, td)
           table.append(tr)
+          return td
         }
         row('例句', draft.translation, value => { draft.translation = value })
         row('说法', draft.word, value => { draft.word = value })
-        row('读音', draft.pinyin, value => { draft.pinyin = value })
+        const readingCell = row('读音', draft.pinyin, value => { draft.pinyin = value })
+        const readingInput = readingCell.firstChild
+        const readingAnchor = document.createElement('div')
+        readingAnchor.className = 'rich-image-editor__example-reading-anchor'
+        readingInput.hidden = true
+        readingDisplay.textContent = draft.pinyin
+        const startReadingEdit = () => {
+          if (props.disabled) return
+          readingInput.hidden = false
+          readingDisplay.hidden = true
+          readingInput.focus({ preventScroll: true })
+        }
+        readingDisplay.addEventListener('pointerdown', event => {
+          event.preventDefault()
+          event.stopPropagation()
+          startReadingEdit()
+        }, true)
+        readingDisplay.addEventListener('click', event => { event.stopPropagation(); startReadingEdit() }, true)
+        readingDisplay.addEventListener('keydown', event => {
+          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); startReadingEdit() }
+        })
+        readingAnchor.append(readingDisplay, readingInput, readingPreview)
+        readingCell.append(readingAnchor)
+        refreshReadingPreview()
         const supplementRow = document.createElement('tr')
         const supplementHeader = document.createElement('th')
         supplementHeader.textContent = '补充'
@@ -2083,7 +2175,7 @@ const EditorExample = Node.create({
         draft = structuredClone(current.attrs.value)
         render()
         return true
-      }, destroy: stopDisabledWatch, stopEvent: event => dom.contains(event.target), ignoreMutation: () => true }
+      }, destroy: () => { stopDisabledWatch(); ++readingPreviewVersion; clearTimeout(readingPreviewTimer) }, stopEvent: event => dom.contains(event.target), ignoreMutation: () => true }
     }
   }
 })
@@ -2835,12 +2927,17 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 .rich-image-editor :deep(.rich-image-editor__example-translation span), .rich-image-editor :deep(.rt-example-reading), .rich-image-editor :deep(.rt-example-word) { white-space: pre-line; }
 .rich-image-editor :deep(.rich-image-editor__example-supplement) { padding: 0 20px 14px; white-space: pre-line; }
 .rich-image-editor :deep(.rich-image-editor__example--editing) { display: table; width: fit-content; max-width: 100%; padding: 0; border: 0; border-radius: 0; }
-.rich-image-editor :deep(.rich-image-editor__example--editing table) { width: auto; max-width: 100%; border: 1px solid #b9cdbb; border-radius: 7px; border-collapse: separate; border-spacing: 0; overflow: hidden; }
+.rich-image-editor :deep(.rich-image-editor__example--editing table) { width: auto; max-width: 100%; border: 1px solid #b9cdbb; border-radius: 7px; border-collapse: separate; border-spacing: 0; overflow: visible; }
 .rich-image-editor :deep(.rich-image-editor__example--editing th), .rich-image-editor :deep(.rich-image-editor__example--editing td) { padding: 8px 10px; border-right: 1px solid #cbd9cd; border-bottom: 1px solid #cbd9cd; }
 .rich-image-editor :deep(.rich-image-editor__example--editing tr:last-child th), .rich-image-editor :deep(.rich-image-editor__example--editing tr:last-child td) { border-bottom: 0; }
 .rich-image-editor :deep(.rich-image-editor__example--editing td) { border-right: 0; }
 .rich-image-editor :deep(.rich-image-editor__example--editing th) { width: 1%; white-space: nowrap; font-weight: 600; background: #f5f8f5; }
 .rich-image-editor :deep(.rich-image-editor__example--editing [role="textbox"]) { min-width: 12em; max-width: 35em; min-height: 1.5em; outline: none; white-space: pre-wrap; }
+.rich-image-editor :deep(.rich-image-editor__example-reading-anchor) { position: relative; min-height: 1.5em; }
+.rich-image-editor :deep(.rich-image-editor__example-reading-anchor [hidden]) { display: none; }
+.rich-image-editor :deep(.rich-image-editor__example-reading-display) { min-height: 1.5em; cursor: text; white-space: pre-wrap; }
+.rich-image-editor :deep(.rich-image-editor__example-reading-preview[hidden]), .rich-image-editor :deep(.rich-image-editor__example-reading-preview:empty) { display: none; }
+.rich-image-editor :deep(.rich-image-editor__example-reading-preview) { position: absolute; left: -1px; bottom: calc(100% + 2px); z-index: 5; box-sizing: border-box; width: max-content; max-width: min(80vw, 560px); min-height: 1.5em; padding: 3px 7px 3px 10px; border: 1px solid #b9c9bc; border-radius: 8px; background: white; font-size: 1.1em; white-space: pre-wrap; box-shadow: 0 3px 10px #0002; }
 .rich-image-editor :deep(.rich-image-editor__example-actions) { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .rich-image-editor :deep(.rich-image-editor__example-actions button) { flex: none; white-space: nowrap; }
 .rich-image-editor :deep(.rich-image-editor__example-actions .rich-image-editor__example-issues) { margin-right: auto; }
@@ -2851,8 +2948,8 @@ watch([() => props.modelValue, () => props.images], () => { if (fullPreview.valu
 .rich-image-editor :deep(.rich-image-editor__example-paste) { display: inline-flex; align-items: center; gap: 5px; }
 .rich-image-editor :deep(.rich-image-editor__example-paste img) { width: 18px; height: 18px; }
 .rich-image-editor :deep(.rich-image-editor__example-issues) { color: #a33; }
-.rich-image-editor :deep(.rich-image-editor__example-pinyin-row td) { display: flex; align-items: center; }
-.rich-image-editor :deep(.rich-image-editor__example-pinyin-row [role="textbox"]) { flex: 1; min-width: 0; }
+.rich-image-editor :deep(.rich-image-editor__example-pinyin-row td) { position: relative; }
+.rich-image-editor :deep(.rich-image-editor__example-pinyin-row [role="textbox"]) { min-width: 12em; }
 .rich-image-editor { width: 100%; }
 .rich-image-editor__file-input { position: absolute; width: 1px; height: 1px; padding: 0; opacity: 0; overflow: hidden; pointer-events: none; }
 .rich-image-editor__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; color: var(--color-text); font-weight: 600; }

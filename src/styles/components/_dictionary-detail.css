@@ -19,14 +19,8 @@
     background: #fff;
 }
 
-.dictionary-detail-style .detail-main-card {
-    padding-top: 18px;
-    padding-bottom: 18px;
-    padding-right: 76px;
-}
-
-.dictionary-detail-style .detail-main-card--editable {
-    padding-right: 116px;
+.dictionary-detail-style .block-pronunciation.detail-main-card {
+    margin-top: 30px;
 }
 
 .dictionary-detail-style .detail-actions {

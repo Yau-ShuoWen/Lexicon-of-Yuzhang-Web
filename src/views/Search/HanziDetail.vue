@@ -100,7 +100,7 @@ watch(() => route.params.query, fetchHanzi, {immediate: true})
     </div>
 
     <div v-else-if="data" class="detail-content dictionary-detail-style detail-ready">
-      <div class="block-pinyin detail-main-card" :class="{ 'detail-main-card--editable': isAdmin && data.id }">
+      <div class="block-pronunciation detail-main-card">
         <div class="detail-actions">
           <router-link v-if="isAdmin && data.id" class="detail-edit-button" aria-label="编辑汉字词条" title="编辑汉字词条"
                        :to="{name: 'HanziEditor', params: {language, dialect, id: data.id}}">
@@ -109,11 +109,7 @@ watch(() => route.params.query, fetchHanzi, {immediate: true})
           <SpecialTag :special="data.special" type="hanzi" :dialect="dialect"/>
         </div>
         <div class="hanzi-char" v-formatted-text="data.hanzi"/>
-      </div>
-
-      <div v-if="data.pinyin?.length" class="block-pronunciation">
-        <h3 class="section-title">{{ $t('linguistic.pronun.pronun_and_type') }}</h3>
-        <div class="pronunciation-list">
+        <div v-if="data.pinyin?.length" class="pronunciation-list">
           <div v-for="(item,index) in data.pinyin" :key="index" class="pronunciation-item">
             <div class="pronunciation-head">
               <span class="pronunciation-pinyin" v-formatted-text="item.pinyinBlock || item.pinyin"/>
@@ -225,7 +221,8 @@ watch(() => route.params.query, fetchHanzi, {immediate: true})
   font-size: 56px;
   font-weight: 700;
   color: var(--color-primary-dark);
-  letter-spacing: .05em
+  letter-spacing: .05em;
+  margin-bottom: 24px
 }
 
 .section-title {

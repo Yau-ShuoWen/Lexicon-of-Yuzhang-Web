@@ -260,6 +260,53 @@
     margin-bottom: 13px;
 }
 
+.hanzi-detail-skeleton .detail-skeleton-main {
+    display: block;
+    min-height: 0;
+    background: #fff;
+}
+
+.hanzi-detail-skeleton .detail-skeleton-character {
+    width: 64px;
+    height: 72px;
+    margin-bottom: 24px;
+}
+
+.hanzi-detail-skeleton .detail-skeleton-inner {
+    min-height: 148px;
+}
+
+.hanzi-skeleton-reading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 15px;
+    margin-bottom: 15px;
+    border-bottom: 1px solid #dfe8e1;
+}
+
+.hanzi-skeleton-reading .detail-skeleton-inner-title {
+    width: 72px;
+    height: 28px;
+    margin: 0;
+}
+
+.hanzi-skeleton-tag {
+    width: 52px;
+    height: 28px;
+}
+
+.hanzi-detail-skeleton .detail-skeleton-text {
+    width: 42%;
+}
+
+.hanzi-skeleton-words {
+    width: 72%;
+    height: 16px;
+    margin-top: 20px;
+}
+
 .detail-skeleton-text {
     width: 78%;
     height: 16px;

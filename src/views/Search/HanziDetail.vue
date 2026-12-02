@@ -76,20 +76,17 @@ watch(() => route.params.query, fetchHanzi, {immediate: true})
 
 <template>
   <div class="middle-layout padding-top-reset">
-    <div v-if="loading" class="detail-skeleton dictionary-detail-style" aria-hidden="true">
+    <div v-if="loading" class="detail-skeleton hanzi-detail-skeleton dictionary-detail-style" aria-hidden="true">
       <div class="detail-skeleton-card detail-skeleton-main">
         <div class="detail-skeleton-character detail-skeleton-shimmer"/>
-        <div class="detail-skeleton-copy">
-          <div class="detail-skeleton-line detail-skeleton-title detail-skeleton-shimmer"/>
-          <div class="detail-skeleton-line detail-skeleton-summary detail-skeleton-shimmer"/>
-        </div>
-      </div>
-      <div class="detail-skeleton-card detail-skeleton-section">
-        <div class="detail-skeleton-line detail-skeleton-heading detail-skeleton-shimmer"/>
         <div class="detail-skeleton-grid">
           <div v-for="index in 2" :key="index" class="detail-skeleton-inner">
-            <div class="detail-skeleton-line detail-skeleton-inner-title detail-skeleton-shimmer"/>
+            <div class="hanzi-skeleton-reading">
+              <div class="detail-skeleton-line detail-skeleton-inner-title detail-skeleton-shimmer"/>
+              <div class="detail-skeleton-line hanzi-skeleton-tag detail-skeleton-shimmer"/>
+            </div>
             <div class="detail-skeleton-line detail-skeleton-text detail-skeleton-shimmer"/>
+            <div class="detail-skeleton-line hanzi-skeleton-words detail-skeleton-shimmer"/>
           </div>
         </div>
       </div>

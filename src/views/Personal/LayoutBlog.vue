@@ -42,7 +42,7 @@ const items = [
   { path: 'alphabet', label: 'nav.alphabet' },
   { path: 'diary', label: 'nav.diary' },
   { path: 'catchphrase', label: 'nav.catchphrase' },
-  { path: 'sketch', label: 'nav.sketch' },
+  { path: 'shorthand', label: 'nav.shorthand' },
   { path: 'meme', label: 'nav.meme' },
   { path: 'git', label: 'nav.columns' }
 ]
@@ -145,7 +145,7 @@ watch(navElement, observeNav, { flush: 'post' })
 .ysw-icon { background: currentColor; -webkit-mask-position: center; mask-position: center; -webkit-mask-size: contain; mask-size: contain; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 .ysw-icon--alphabet { -webkit-mask-image: url('../../assets/icons/字母.svg'); mask-image: url('../../assets/icons/字母.svg'); }
 .ysw-icon--catchphrase { -webkit-mask-image: url('../../assets/icons/blockquoteTag/聊天.svg'); mask-image: url('../../assets/icons/blockquoteTag/聊天.svg'); }
-.ysw-icon--sketch { -webkit-mask-image: url('../../assets/书写.svg'); mask-image: url('../../assets/书写.svg'); }
+.ysw-icon--shorthand { -webkit-mask-image: url('../../assets/书写.svg'); mask-image: url('../../assets/书写.svg'); }
 .ysw-icon--meme { -webkit-mask-image: url('../../assets/icons/search.svg'); mask-image: url('../../assets/icons/search.svg'); }
 .ysw-icon--git { -webkit-mask-image: url('../../assets/icons/blockquoteTag/代码.svg'); mask-image: url('../../assets/icons/blockquoteTag/代码.svg'); }
 .ysw-icon--meme, .ysw-icon--git { width: 21px; height: 21px; }

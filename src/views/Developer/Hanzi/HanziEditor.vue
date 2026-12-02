@@ -270,7 +270,6 @@ onMounted(() => loadHanzi(route.params.id))
             <select v-model.number="updateData.special" class="short-input">
               <option :value="0">{{ t('hanzi_editor.normal_hanzi') }}</option><option :value="1">{{ t('hanzi_editor.dialect_hanzi') }}</option>
               <option :value="2">{{ t('hanzi_editor.rare_hanzi') }}</option><option :value="3">{{ t('hanzi_editor.unused_hanzi') }}</option>
-              <option :value="4">{{ t('hanzi_editor.migration_conflict') }}</option>
             </select>
           </div>
           <div class="form-field">

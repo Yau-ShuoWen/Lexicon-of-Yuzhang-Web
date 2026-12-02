@@ -187,8 +187,7 @@ export default {
             l1: "这个{type}在{dialect}中是一个独特的词汇，将会详细说明。",
             l2: "这个{type}在{dialect}中用法相对于普通话大部分缩减。本页将会详细说明限制使用的范围。",
             l3: "这个{type}在{dialect}中不会这样使用，仅用于普通话视角的补充说明。",
-            l4: "这是一篇和方言环境相关的百科，将会把中心放在相关内容而不是词语本身上。",
-            hanziConflict: "该汉字的迁移数据存在冲突，需要人工检查。"
+            l4: "这是一篇和方言环境相关的百科，将会把中心放在相关内容而不是词语本身上。"
         },
 
         no_result: "暂无结果",
@@ -464,7 +463,7 @@ export default {
         previous: '上一条', first: '第一条', next: '下一条', last: '最后一条',
         saving: '保存中……', save: '保存修改', save_success: '保存成功！', load_failed: '加载失败：{message}',
         traditional: '繁体：', simplified: '简体：', special: '特殊性标记', status: '词条状态',
-        normal_hanzi: '普通汉字', dialect_hanzi: '特殊方言字', rare_hanzi: '罕见汉字', unused_hanzi: '不使用汉字', migration_conflict: '迁移冲突待处理',
+        normal_hanzi: '普通汉字', dialect_hanzi: '特殊方言字', rare_hanzi: '罕见汉字', unused_hanzi: '不使用汉字',
         newly_created: '刚刚创建词条', needs_content: '需要补充内容', basically_complete: '基本完成', uncertain: '存疑',
         pinyin: '拼音', mandarin: '普通话：', automatic: '（自动）', none: '暂无',
         suggestions_title: '词语中的未收录读音', suggestions_hint: '这里只提供建议，不会修改或保存到汉字数据。',

@@ -12,6 +12,30 @@ const language = computed(() => route.params.language)
 const dialect = computed(() => route.params.dialect)
 
 const hanziInput = ref('')
+const maxSearchLength = 50
+
+const normalizeSearchInput = (value) => value.replace(/[\r\n\u2028\u2029]+/g, ' ')
+const limitSearchInput = (value) => normalizeSearchInput(value).slice(0, maxSearchLength)
+
+const handleInput = (event) => {
+  const normalized = limitSearchInput(event.target.value)
+  if (normalized !== event.target.value) event.target.value = normalized
+  hanziInput.value = normalized
+}
+
+const handlePaste = (event) => {
+  const pasted = event.clipboardData?.getData('text/plain')
+  if (!pasted || !/[\r\n\u2028\u2029]/.test(pasted)) return
+
+  event.preventDefault()
+  const input = event.target
+  const start = input.selectionStart
+  const end = input.selectionEnd
+  const available = maxSearchLength - (input.value.length - (end - start))
+  const replacement = normalizeSearchInput(pasted).slice(0, Math.max(0, available))
+  input.setRangeText(replacement, start, end, 'end')
+  hanziInput.value = input.value
+}
 
 const config = getValidatedSearchConfig()
 
@@ -126,7 +150,7 @@ onMounted(() => {
   const lastSearch = loadSearchHistory()
 
   if (lastSearch) {
-    hanziInput.value = lastSearch
+    hanziInput.value = limitSearchInput(lastSearch)
   }
 
   saveConfig()
@@ -138,52 +162,34 @@ onMounted(() => {
 
     <div class="search-container ">
 
-      <textarea
-          v-model="hanziInput"
+      <input
+          :value="hanziInput"
           class="search-input"
           :placeholder="$t('search.hint')"
-          rows="3"
-          @keydown.enter.exact.prevent="handleSearch"
+          :maxlength="maxSearchLength"
+          type="text"
+          @input="handleInput"
+          @paste="handlePaste"
+          @keydown.enter.prevent="handleSearch"
       />
 
       <div class="toolbar">
 
-        <!-- 左侧功能区 -->
-        <div class="toolbar-left">
-
-          <button class="capsule-btn" type="button" @click="handleRandom">
-            <img src="../../assets/icons/random.svg" alt="random" class="toolbar-icon-left">
-            <span>{{ $t('search.random') }}</span>
+        <div class="toolbar-actions">
+          <button class="search-action-btn settings-entry" type="button" :aria-label="$t('nav.settings')" :title="$t('nav.settings')" @click="handleSettings">
+            <img src="../../assets/icons/set.svg" alt="" class="toolbar-icon">
           </button>
-
-          <button class="capsule-btn settings-entry" type="button" @click="handleSettings">
-            <img src="../../assets/icons/set.svg" alt="" class="toolbar-icon-left">
-            <span>{{ $t('nav.settings') }}</span>
+          <button class="search-action-btn" type="button" :aria-label="$t('search.random')" :title="$t('search.random')" @click="handleRandom">
+            <img src="../../assets/icons/random.svg" alt="" class="toolbar-icon">
           </button>
-<!--          <button-->
-<!--              class="capsule-btn"-->
-<!--              type="button"-->
-<!--              @click="handleGuide"-->
-<!--          >-->
-<!--            <img-->
-
-<!--                alt="guide"-->
-<!--                class="toolbar-icon-left"-->
-<!--            >-->
-<!--            <span>指南</span>-->
-<!--          </button>-->
-
-        </div>
-
-        <!-- 右侧操作区 -->
-        <div class="toolbar-right">
-
           <button
-              class="search-btn btn-settings"
+              class="search-action-btn"
               type="button"
+              :aria-label="$t('search.hint')"
+              :title="$t('search.hint')"
               @click="handleSearch"
           >
-            <img src="../../assets/icons/search.svg" alt="search" class="toolbar-icon-right">
+            <img src="../../assets/icons/search.svg" alt="" class="toolbar-icon">
           </button>
 
         </div>
@@ -205,6 +211,9 @@ onMounted(() => {
 
 .search-container {
   position: relative;
+  height: 120px;
+  display: flex;
+  flex-direction: column;
   background: var(--color-background);
   border: 2px solid var(--color-border);
   border-radius: var(--border-radius-lg);
@@ -221,65 +230,54 @@ onMounted(() => {
 /* 输入框 */
 
 .search-input {
+  display: block;
   width: 100%;
-  min-height: 100px;
-  resize: none;
+  height: 32px;
+  margin-top: 18px;
   border: none;
   outline: none;
   background: transparent;
   font-size: var(--font-size-base);
-  padding: 18px 18px 18px 18px;
+  padding: 0 18px;
 }
 
 /* 底部工具栏 */
 
 .toolbar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 12px;
+  height: 46px;
+  margin-top: auto;
+  padding: 0 6px 6px;
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
 }
 
-.toolbar-left {
+.toolbar-actions {
   display: flex;
-  gap: 8px;
+  gap: 4px;
 }
 
-.toolbar-right {
-  display: flex;
-  gap: 10px;
-}
-
-.capsule-btn {
-  height: 32px;
-  border: 1.5px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-background);
-  padding: 0 12px;
+.search-action-btn {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  padding: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
   cursor: pointer;
-  transition: background-color .2s ease,
-  border-color .2s ease;
+  transition: background-color .2s ease;
 }
 
-.capsule-btn:hover {
-  background: var(--color-border-light);
+.search-action-btn:hover {
+  background: #e2e6ea;
 }
 
-.toolbar-icon-left {
-  width: 18px;
-  height: 18px;
-}
-
-.toolbar-icon-right {
-  width: 30px;
-  height: 30px;
+.toolbar-icon {
+  width: 22px;
+  height: 22px;
 }
 
 /* 手机 */
@@ -291,21 +289,17 @@ onMounted(() => {
     padding-right: 0;
   }
 
-  .search-input {
-    height: 100px;
-    padding-bottom: 30px;
+  .search-action-btn {
+    width: 36px;
+    height: 36px;
   }
 
-  .capsule-btn {
-    padding: 0 10px;
-    font-size: 12px;
+  .toolbar-icon {
+    width: 20px;
+    height: 20px;
   }
 
-  .toolbar-left {
-    gap: 4px;
-  }
-
-  .toolbar-right {
+  .toolbar-actions {
     gap: 2px;
   }
 }

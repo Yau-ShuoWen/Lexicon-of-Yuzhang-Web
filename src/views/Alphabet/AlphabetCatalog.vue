@@ -266,7 +266,7 @@ onMounted(fetchCatalog)
 /* ===== card ===== */
 
 .alphabet-card {
-  background: var(--card-bg-color);
+  background: var(--color-background-card);
   border: 1px solid var(--color-border);
   border-radius: var(--border-radius-md);
   padding: 18px 14px;
@@ -276,13 +276,18 @@ onMounted(fetchCatalog)
   align-items: center;
   justify-content: center;
   min-height: 110px;
-  transition: border-color .15s ease, background-color .15s ease;
+  text-decoration: none;
+  transition: background-color .16s ease, border-color .16s ease;
 }
 
-.alphabet-card:hover,
+.alphabet-card:hover {
+  background: #f7fbf7;
+  border-color: var(--color-primary-light);
+}
+
 .alphabet-card:focus-visible {
   border-color: var(--color-primary);
-  background-color: var(--color-background);
+  outline: none;
 }
 
 /* ===== example ===== */
@@ -301,7 +306,7 @@ onMounted(fetchCatalog)
 
 .alphabet-name {
   font-size: 16px;
-  color: #333333;
+  color: #59645c;
   text-align: center;
   line-height: 1.4;
 }

@@ -34,12 +34,12 @@ const PAGE_TYPE_ROUTE = {
 
 // 默认跳转：统一的字母表页面
 function defaultCardRoute(language, dialect, item) {
-    return `/${language}/${dialect}/ysw/alphabet/${item.url}`
+    return `/${language}/${dialect}/ysw/alphabet/${item.url}/table`
 }
 
 // 根据卡片的 type 决定跳转目标
 function cardTo(item) {
-    const build = PAGE_TYPE_ROUTE[item.type]
+    const build = PAGE_TYPE_ROUTE[item.type || item.url]
     return build
         ? build({language: language.value, dialect: dialect.value})
         : defaultCardRoute(language.value, dialect.value, item)

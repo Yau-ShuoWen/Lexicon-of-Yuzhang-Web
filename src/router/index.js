@@ -402,6 +402,11 @@ const routes = [
                     {
                         path: 'alphabet/:code',
                         name: 'Alphabet',
+                        redirect: to => ({ name: 'AlphabetPanel', params: { ...to.params, panel: 'table' } }),
+                    },
+                    {
+                        path: 'alphabet/:code/:panel(table|intro|transfer)',
+                        name: 'AlphabetPanel',
                         component: () => import('../views/Alphabet/AlphabetIntroduce.vue'),
                     },
                     {

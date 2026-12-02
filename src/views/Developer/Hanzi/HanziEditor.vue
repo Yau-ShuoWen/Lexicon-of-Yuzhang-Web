@@ -15,6 +15,7 @@ import {request} from '../../../services/request.js'
 import saveIcon from '../../../assets/icons/save.svg'
 import backIcon from '../../../assets/icons/to-left.svg'
 import tagIcon from '../../../assets/icons/calendar/bookmark.svg'
+import writingIcon from '../../../assets/书写.svg'
 
 const route = useRoute()
 const router = useRouter()
@@ -54,6 +55,28 @@ const openedNoteItem = ref(null)
 const noteDraft = ref(null)
 const noteEditorRef = ref(null)
 const closingNote = ref(false)
+const openedPronunciation = ref(null)
+const pronunciationDraft = ref(null)
+const pronunciationEditorRef = ref(null)
+const closingPronunciation = ref(false)
+const setPronunciationEditor = editor => { pronunciationEditorRef.value = editor }
+function openPronunciationNote(item) {
+  openedPronunciation.value = item
+  pronunciationDraft.value = JSON.parse(JSON.stringify(item.note || {sc: '', tc: ''}))
+}
+async function closePronunciationNote() {
+  if (closingPronunciation.value) return
+  closingPronunciation.value = true
+  try {
+    if (pronunciationEditorRef.value?.hasPendingChanges() && !await pronunciationEditorRef.value.synchronize()) return
+    if (openedPronunciation.value && pronunciationDraft.value) openedPronunciation.value.note = pronunciationDraft.value
+    openedPronunciation.value = null
+    pronunciationDraft.value = null
+    pronunciationEditorRef.value = null
+  } finally {
+    closingPronunciation.value = false
+  }
+}
 const setNoteEditor = editor => { noteEditorRef.value = editor }
 const setPairEditor = (key, editor) => {
   if (editor) pairEditors.set(key, editor)
@@ -133,13 +156,18 @@ const loadHanzi = async id => {
   wordSuggestions.value = []
   openedNoteItem.value = null
   noteDraft.value = null
+  openedPronunciation.value = null
+  pronunciationDraft.value = null
   try {
     const params = new URLSearchParams({id})
     updateData.value = await request(`/api/edit/hanzi/get-info/${dialect.value}?${params}`, {
       headers: {'X-Auth-Token': getToken() || ''}
     })
     updateData.value.pinyin ??= []
-    updateData.value.pinyin.forEach(item => item.mandarin ??= [])
+    updateData.value.pinyin.forEach(item => {
+      item.mandarin ??= []
+      item.note ??= {sc: '', tc: ''}
+    })
     await loadMandarinOptions()
     originalData.value = JSON.stringify(updateData.value)
   } catch (error) {
@@ -258,7 +286,7 @@ onMounted(() => loadHanzi(route.params.id))
       <section class="form-section form-section--primary">
         <h3>{{ t('hanzi_editor.pinyin') }}</h3>
         <HanziSortable v-model="updateData.pinyin" layout="grid" :item-label="t('hanzi_editor.pinyin')"
-          :create-item="() => ({tag:{sc:'待定',tc:'待定'},pinyin:'',code:null,mandarin:[]})">
+          :create-item="() => ({tag:{sc:'待定',tc:'待定'},pinyin:'',code:null,mandarin:[],note:{sc:'',tc:''}})">
           <template #default="{item,index}">
             <div class="pinyin-item">
               <div class="array-item pinyin-input-row">
@@ -282,6 +310,13 @@ onMounted(() => loadHanzi(route.params.id))
                   </label>
                 </div>
                 <div v-else class="gray-text compact-hint">{{ t('hanzi_editor.none') }}</div>
+              </div>
+              <div class="pronunciation-note-preview" role="button" tabindex="0" aria-label="读音注释：打开编辑"
+                   @click="openPronunciationNote(item)" @keydown.enter.prevent="openPronunciationNote(item)" @keydown.space.prevent="openPronunciationNote(item)">
+                <RichText :language="language.toString()" :dialect="dialect.toString()" :model-value="item.note?.[language] || ''" :request-backend="false" plain />
+                <span v-if="!item.note?.[language]" class="pronunciation-note-preview__empty">
+                  {{ language === 'tc' ? '註釋' : '注释' }}<img :src="writingIcon" alt="" aria-hidden="true" />
+                </span>
               </div>
             </div>
           </template>
@@ -352,6 +387,14 @@ onMounted(() => loadHanzi(route.params.id))
         <footer class="note-modal__footer"><button type="button" @click="closeNote">完成</button></footer>
       </section>
     </div>
+    <div v-if="openedPronunciation && pronunciationDraft" class="note-modal-backdrop" @pointerdown.self="closePronunciationNote" @keydown.esc="closePronunciationNote">
+      <section class="note-modal pronunciation-note-modal" role="dialog" aria-modal="true" aria-label="读音注释">
+        <header class="note-modal__header"><h2>读音注释</h2><button type="button" aria-label="关闭" @click="closePronunciationNote">×</button></header>
+        <ScTcEditorLab :ref="setPronunciationEditor" :pair="pronunciationDraft" :dialect="dialect.toString()" layout="middle" :dialect-pinyin-preview="true"
+                       @update:pair="pronunciationDraft = $event" />
+        <footer class="note-modal__footer"><button type="button" @click="closePronunciationNote">完成</button></footer>
+      </section>
+    </div>
   </div>
 </template>
 
@@ -385,7 +428,13 @@ onMounted(() => loadHanzi(route.params.id))
 .form-field label, .field-label { color: #405a46; font-size: 14px; font-weight: 650; }
 .short-input { width: 100%; min-height: 38px; padding: 7px 10px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-background); color: var(--color-text); }
 .short-input:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-.pinyin-item { min-width: 0; }
+.pinyin-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 1fr); column-gap: 20px; align-items: start; min-width: 0; }
+.pronunciation-note-preview { grid-column: 2; grid-row: 1 / span 2; min-height: 112px; min-width: 0; padding: 10px 12px; border: 1px solid #d6e2d8; border-radius: 6px; cursor: pointer; color: var(--color-text); }
+.pronunciation-note-preview:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.pronunciation-note-preview :deep(.result) { padding: 0; margin: 0; }
+.pronunciation-note-preview__empty { display: inline-flex; align-items: center; gap: 7px; color: var(--color-text-light); }
+.pronunciation-note-preview__empty img { width: 16px; height: 16px; opacity: .65; }
+.pronunciation-note-modal { width: min(900px, 100%); }
 .array-item { display: flex; align-items: center; gap: 10px; min-width: 0; margin-bottom: 10px; }
 .array-item input { padding: 7px 10px; }
 .pinyin-input-row { display: grid; grid-template-columns: 158px minmax(0, 1fr); align-items: start; }
@@ -438,6 +487,10 @@ onMounted(() => loadHanzi(route.params.id))
 .form-section :deep(.hanzi-sortable__remove) { width: 42px; height: 42px; border: 1px solid #e4b7b7; border-radius: 7px; background: #fff; }
 .form-section :deep(.hanzi-sortable__remove:hover) { background: #fff1f1; }
 .form-section :deep(.hanzi-sortable__remove svg) { width: 20px; height: 20px; }
+@media (max-width: 760px) {
+  .pinyin-item { grid-template-columns: minmax(0, 1fr); }
+  .pronunciation-note-preview { grid-column: 1; grid-row: auto; margin-top: 12px; }
+}
 @media (max-width: 600px) {
   .hanzi-editor-page { padding: 12px 0 36px; }
   .form-section, .entry-heading { padding: 20px 16px; }

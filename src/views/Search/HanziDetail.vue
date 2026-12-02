@@ -124,6 +124,7 @@ watch(() => route.params.query, fetchHanzi, {immediate: true})
                 <span v-if="showMandarinZhuyin" class="mandarin-script mandarin-zhuyin" v-formatted-text="mandarin.zhuyin"/>
               </span>
             </div>
+            <div v-if="item.note" class="pronunciation-note-text" v-formatted-text="item.note"/>
             <div v-if="item.words?.length" class="word-capsules">
               <router-link v-for="word in item.words" :key="word.id" class="word-item"
                            :to="`/${language}/${dialect}/dict/c/${encodeURIComponent(word.word)}`">
@@ -348,6 +349,13 @@ watch(() => route.params.query, fetchHanzi, {immediate: true})
   margin-top: 12px;
   padding-top: 10px;
   border-top: 1px solid var(--color-border)
+}
+
+.pronunciation-note-text {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+  line-height: 1.6
 }
 
 .word-item {

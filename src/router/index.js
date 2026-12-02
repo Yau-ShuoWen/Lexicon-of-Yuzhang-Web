@@ -414,7 +414,17 @@ const routes = [
                         name: 'YswGit',
                         component: () => import('../views/Personal/YswGit.vue')
                     },
-                    ...['catchphrase', 'sketch', 'meme'].map(section => ({
+                    {
+                        path: 'shorthand',
+                        name: 'YswShorthand',
+                        component: () => import('../views/Personal/YswShorthand.vue')
+                    },
+                    {
+                        path: 'shorthand/:id(\\d+)',
+                        name: 'YswShorthandDetail',
+                        component: () => import('../views/Personal/YswShorthand.vue')
+                    },
+                    ...['catchphrase', 'meme'].map(section => ({
                         path: section,
                         name: `Ysw${section[0].toUpperCase()}${section.slice(1)}`,
                         component: () => import('../views/Personal/YswPlaceholder.vue'),

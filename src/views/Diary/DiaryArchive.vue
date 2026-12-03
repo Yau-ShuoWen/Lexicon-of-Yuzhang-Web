@@ -90,7 +90,7 @@ function getYearMonths(yearItem) {
     <header class="diary-archive__head">
       <span class="diary-archive__head-icon" aria-hidden="true" />
       <span class="diary-archive__title" v-formatted-text="text.archive" />
-      <span class="diary-archive__total">{{ totalCount }}{{ text.countSuffix }}</span>
+      <span v-if="catalog.length || !loading" class="diary-archive__total">{{ totalCount }}{{ text.countSuffix }}</span>
     </header>
 
     <div v-if="loading" class="diary-archive__loading" aria-hidden="true">

@@ -98,8 +98,6 @@ useHead({
 
 const loadingCatalog = ref(false)
 const loadingList = ref(false)
-const showCatalogSkeleton = ref(false)
-const showListSkeleton = ref(false)
 const listRenderKey = ref(0)
 
 const catalog = ref([])
@@ -110,8 +108,6 @@ const activeSearch = computed(() => String(route.query.q || '').trim())
 const showCreateDialog = ref(false)
 const creating = ref(false)
 const createForm = ref({ date: '', dateText: '', sort: 1 })
-let catalogSkeletonTimer = null
-let listSkeletonTimer = null
 
 function parseManualDate(value) {
   const normalizedInput = String(value || '').trim().replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$1$2$3')
@@ -208,19 +204,10 @@ function setView(mode) {
 
 function startCatalogLoading() {
   loadingCatalog.value = true
-  showCatalogSkeleton.value = false
-  clearTimeout(catalogSkeletonTimer)
-  catalogSkeletonTimer = setTimeout(() => {
-    if (loadingCatalog.value) {
-      showCatalogSkeleton.value = true
-    }
-  }, 180)
 }
 
 function stopCatalogLoading() {
   loadingCatalog.value = false
-  showCatalogSkeleton.value = false
-  clearTimeout(catalogSkeletonTimer)
 }
 
 let catalogSequence = 0
@@ -229,7 +216,6 @@ async function loadCatalog(fresh = false) {
   const sequence = ++catalogSequence
   const requestToken = token.value
   startCatalogLoading()
-  catalog.value = []
   try {
     const data = await getDiaryCatalog(viewMode.value, fresh)
     if (sequence !== catalogSequence || token.value !== requestToken) return
@@ -247,19 +233,10 @@ async function loadCatalog(fresh = false) {
 
 function startListLoading() {
   loadingList.value = true
-  showListSkeleton.value = false
-  clearTimeout(listSkeletonTimer)
-  listSkeletonTimer = setTimeout(() => {
-    if (loadingList.value) {
-      showListSkeleton.value = true
-    }
-  }, 180)
 }
 
 function stopListLoading() {
   loadingList.value = false
-  showListSkeleton.value = false
-  clearTimeout(listSkeletonTimer)
   listRenderKey.value += 1
 }
 
@@ -267,7 +244,7 @@ async function loadList(fresh = false) {
   const sequence = ++listSequence
   const requestToken = token.value
   startListLoading()
-  listItems.value = []
+  if (!fresh) listItems.value = []
   try {
     const data = activeSearch.value
       ? await searchDiaries(language.value, activeSearch.value, viewMode.value, fresh)
@@ -409,8 +386,6 @@ watch(
 onBeforeUnmount(() => {
   catalogSequence += 1
   listSequence += 1
-  clearTimeout(catalogSkeletonTimer)
-  clearTimeout(listSkeletonTimer)
 })
 </script>
 
@@ -421,7 +396,7 @@ onBeforeUnmount(() => {
         <DiaryArchive
             :language="language"
             :catalog="catalog"
-            :loading="showCatalogSkeleton"
+            :loading="loadingCatalog && !catalog.length"
             :active-year="filters.year"
             :active-month="filters.month"
             @select="applyArchive"
@@ -484,7 +459,7 @@ onBeforeUnmount(() => {
         </div>
 
         <section class="panel">
-          <div v-if="showListSkeleton" class="diary-skeleton" aria-hidden="true">
+          <div v-if="loadingList && !listItems.length" class="diary-skeleton" aria-hidden="true">
             <div v-for="index in 5" :key="index" class="diary-skeleton__card">
               <div class="diary-skeleton__line diary-skeleton__line--summary diary-skeleton-shimmer" />
               <div class="diary-skeleton__line diary-skeleton__line--date diary-skeleton-shimmer" />
@@ -615,10 +590,7 @@ onBeforeUnmount(() => {
 
   .content {
     min-height: 0;
-    overflow-y: auto;
-    /* 隐藏滚动条 */
-    scrollbar-width: none; /* Firefox */
-    -ms-overflow-style: none; /* IE/Edge */
+    overflow: hidden;
   }
 
   /* 归档面板自身负责滚动，外层不能再裁切它的悬停阴影 */
@@ -628,14 +600,14 @@ onBeforeUnmount(() => {
     overflow: visible;
   }
 
-  .content::-webkit-scrollbar {
-    display: none; /* Chrome/Safari */
-  }
-
-  /* 面板边框固定占满所在列，内部内容独立滚动 */
+  /* 列表在搜索框下方独立滚动，两端逐渐融入页面背景。 */
   .panel {
-    height: 100%;
+    flex: 1;
+    min-height: 0;
     overflow-y: auto;
+    padding-top: 38px;
+    padding-bottom: 48px;
+    mask-image: linear-gradient(to bottom, transparent, #000 36px, #000 calc(100% - 44px), transparent);
     /* 隐藏滚动条 */
     scrollbar-width: none;
     -ms-overflow-style: none;

@@ -1,9 +1,10 @@
 <script setup>
 import { formatRichText } from '../../utils/textFormatter.js'
 
-defineProps({
+const props = defineProps({
   grid: { type: Object, required: true },
-  gridIndex: { type: Number, default: 0 }
+  gridIndex: { type: Number, default: 0 },
+  displayConfig: { type: Object, required: true }
 })
 
 function formatDisplay(item) {
@@ -11,7 +12,7 @@ function formatDisplay(item) {
   const s = item.standard?.trim() || ''
 
   try {
-    return formatRichText(` ${s} `)
+    return formatRichText(` ${props.displayConfig.ipa ? `[${s}]` : s} `)
   } catch {
     return s
   }
@@ -22,7 +23,7 @@ function formatDisplay(item) {
   <div
     class="attribute-group"
     :class="'accent-' + (gridIndex % 3)"
-    :style="{ animationDelay: (gridIndex * 120) + 'ms' }"
+    :style="{ animationDelay: (gridIndex * 120) + 'ms', '--alphabet-symbol-font': displayConfig.fontFamily }"
   >
     <div class="group-header">
       <h3>{{ grid.name }}</h3>
@@ -91,6 +92,9 @@ function formatDisplay(item) {
   color: var(--color-text);
   font-weight: 700;
 }
+.attribute-group:lang(zh-Hant) .group-header h3 {
+  font-family: 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans CJK TC', 'HanaMinB', sans-serif;
+}
 
 .pinyin-line {
   display: flex;
@@ -143,7 +147,7 @@ function formatDisplay(item) {
 }
 
 .main-display {
-  font-family: 'Cambria', 'Cambria Math', serif;
+  font-family: var(--alphabet-symbol-font);
   font-size: 22px;
   text-align: center;
   color: var(--color-text);

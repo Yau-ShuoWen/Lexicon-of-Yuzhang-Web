@@ -80,10 +80,36 @@ onMounted(fetchCatalog)
 
 <template>
 
-  <div class="broaden-layout alphabet-page">
+  <div class="alphabet-page" :lang="language === 'tc' ? 'zh-Hant' : 'zh-Hans'">
+    <aside class="catalog-sidebar" aria-label="字母表目录">
+      <div v-if="loading" class="catalog-skeleton" aria-hidden="true">
+        <div v-for="g in 4" :key="g" class="skeleton-group">
+          <div class="skeleton-title shimmer"/>
+          <div v-for="c in 5" :key="c" class="skeleton-card shimmer"/>
+        </div>
+      </div>
+      <template v-else>
+        <section v-for="(group, gi) in displayCatalog" :key="gi" class="catalog-group">
+          <h2 class="catalog-title" v-formatted-text="group.left"/>
+          <div class="alphabet-grid">
+            <router-link
+              v-for="item in group.right"
+              :key="item.url || item.type"
+              class="alphabet-card"
+              :class="{ 'is-selected': route.params.code === item.url || (route.name === 'AlphabetTcSc' && item.url === 'tc-sc') }"
+              :to="cardTo(item)"
+            >
+              <span class="alphabet-name" v-formatted-text="item.name"/>
+              <span class="alphabet-example" v-formatted-text="item.example"/>
+            </router-link>
+          </div>
+        </section>
+      </template>
+    </aside>
 
-    <!-- ====== 标题区 ====== -->
-    <header class="hero">
+    <main class="catalog-content">
+      <router-view v-if="route.name !== 'AlphabetCatalog'" />
+      <header v-else class="hero">
 
       <h1 class="big-title">
         <button
@@ -101,42 +127,8 @@ onMounted(fetchCatalog)
         </button>
       </h1>
 
-    </header>
-
-    <!-- ====== 骨架屏 ====== -->
-    <div v-if="loading" class="catalog-skeleton" aria-hidden="true">
-      <div v-for="g in 4" :key="g" class="skeleton-group">
-        <div class="skeleton-title shimmer"/>
-        <div class="skeleton-grid">
-          <div v-for="c in 8" :key="c" class="skeleton-card shimmer"/>
-        </div>
-      </div>
-    </div>
-
-    <!-- ====== 目录 ====== -->
-    <template v-else>
-      <section
-          v-for="(group, gi) in displayCatalog"
-          :key="gi"
-          class="catalog-group"
-      >
-        <h2 class="catalog-title" v-formatted-text="group.left"/>
-
-        <div class="alphabet-grid">
-
-          <router-link
-              v-for="item in group.right"
-              :key="item.url || item.type"
-              class="alphabet-card"
-              :to="cardTo(item)"
-          >
-            <div class="alphabet-example" v-formatted-text="item.example"/>
-            <div class="alphabet-name" v-formatted-text="item.name"/>
-          </router-link>
-        </div>
-      </section>
-    </template>
-
+      </header>
+    </main>
   </div>
 
 </template>
@@ -145,15 +137,42 @@ onMounted(fetchCatalog)
 /* ===== 页面 ===== */
 
 .alphabet-page {
-  min-height: 60vh;
+  display: grid;
+  grid-template-columns: clamp(250px, 23vw, 330px) minmax(0, 1fr);
+  min-height: calc(100vh - 64px);
+  width: 100%;
+}
+.catalog-sidebar {
+  position: sticky;
+  top: 64px;
+  height: calc(100vh - 64px);
+  box-sizing: border-box;
+  padding: 20px 12px 32px;
+  overflow-y: auto;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-background);
+  scrollbar-width: thin;
+}
+.catalog-content {
+  min-width: 0;
+  padding: 40px clamp(20px, 4vw, 70px) 80px;
+}
+.catalog-content :deep(.broaden-layout) {
+  box-sizing: border-box;
+  width: min(100%, 1088px);
+  max-width: 100%;
+  padding: 0;
+  margin: 0 auto;
 }
 
 /* ===== 标题区 ===== */
 
 .hero {
   text-align: center;
-  padding: 32px 10px 24px;
-  margin-bottom: 18px;
+  display: grid;
+  place-items: center;
+  min-height: calc(100vh - 184px);
+  padding: 0 10px;
 }
 
 .big-title {
@@ -206,7 +225,7 @@ onMounted(fetchCatalog)
 }
 
 .skeleton-group {
-  margin-bottom: 30px;
+  margin-bottom: 24px;
 }
 
 .skeleton-title {
@@ -216,15 +235,10 @@ onMounted(fetchCatalog)
   margin-bottom: 15px;
 }
 
-.skeleton-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 12px;
-}
-
 .skeleton-card {
-  height: 110px;
-  border-radius: var(--border-radius-md);
+  height: 54px;
+  border-radius: 6px;
+  margin-bottom: 6px;
 }
 
 .shimmer {
@@ -245,37 +259,49 @@ onMounted(fetchCatalog)
 /* ===== group ===== */
 
 .catalog-group {
-  margin-bottom: 30px;
+  margin-bottom: 25px;
 }
 
 .catalog-title {
-  margin-bottom: 15px;
-  font-size: 22px;
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 8px 12px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.3;
   color: var(--color-text);
+}
+.catalog-title::before {
+  content: '';
+  flex: 0 0 6px;
+  width: 6px;
+  height: 22px;
+  border-radius: 4px;
+  background: var(--color-primary);
 }
 
 /* ===== grid ===== */
 
 .alphabet-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 12px;
+  gap: 8px;
+  padding-left: 24px;
 }
 
 /* ===== card ===== */
 
 .alphabet-card {
   background: var(--color-background-card);
-  border: 1px solid var(--color-border);
+  border: 1px solid #c7d6ca;
   border-radius: var(--border-radius-md);
-  padding: 18px 14px;
+  padding: 12px 14px;
   cursor: pointer;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
   align-items: center;
-  justify-content: center;
-  min-height: 110px;
+  gap: 10px;
+  min-height: 58px;
   text-decoration: none;
   transition: background-color .16s ease, border-color .16s ease;
 }
@@ -284,69 +310,60 @@ onMounted(fetchCatalog)
   background: #f7fbf7;
   border-color: var(--color-primary-light);
 }
-
+.alphabet-card.is-selected {
+  background: #eaf4ec;
+  border-color: var(--color-primary-light);
+  color: var(--color-primary);
+}
 .alphabet-card:focus-visible {
-  border-color: var(--color-primary);
-  outline: none;
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
 }
 
 /* ===== example ===== */
 
 .alphabet-example {
-  font-size: 24px;
-  font-weight: 600;
-  text-align: center;
-  color: var(--color-text);
-  margin-bottom: 10px;
+  min-width: 0;
+  max-width: 140px;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 700;
+  text-align: right;
+  color: var(--color-text-light);
   line-height: 1.3;
-  word-break: break-word;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* ===== name ===== */
 
 .alphabet-name {
-  font-size: 16px;
-  color: #59645c;
-  text-align: center;
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--color-text);
+  text-align: left;
   line-height: 1.4;
 }
+.alphabet-page:lang(zh-Hant) .catalog-title,
+.alphabet-page:lang(zh-Hant) .alphabet-name {
+  font-family: 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans CJK TC', 'HanaMinB', sans-serif;
+}
+.alphabet-card.is-selected .alphabet-name { color: var(--color-primary); }
 
 /* ===== mobile ===== */
 
-@media (max-width: 600px) {
-
-  .hero {
-    padding: 26px 4px 18px;
-    margin-bottom: 14px;
-  }
-
-  .big-title {
-    font-size: clamp(1.4rem, 5.5vw, 1.8rem);
-    line-height: 1.35;
-  }
-
-  .alphabet-grid,
-  .skeleton-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .alphabet-card,
-  .skeleton-card {
-    min-height: 95px;
-    padding: 14px 10px;
-  }
-
-  .skeleton-card {
-    height: 95px;
-  }
-
-  .alphabet-example {
-    font-size: 20px;
-  }
-
-  .alphabet-name {
-    font-size: 12px;
-  }
+@media (max-width: 700px) {
+  .alphabet-page { grid-template-columns: minmax(125px, 32vw) minmax(0, 1fr); }
+  .catalog-sidebar { padding: 14px 6px 24px; }
+  .catalog-content { padding: 24px 12px 60px; }
+  .catalog-title { margin-left: 6px; font-size: 19px; }
+  .alphabet-grid { padding-left: 12px; }
+  .alphabet-card { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 9px 8px; }
+  .alphabet-example { max-width: 100%; font-size: 13px; text-align: left; }
+  .alphabet-name { font-size: 15px; }
+  .big-title { font-size: clamp(1.2rem, 4vw, 1.8rem); }
+  .title-line { white-space: normal; }
 }
 
 </style>

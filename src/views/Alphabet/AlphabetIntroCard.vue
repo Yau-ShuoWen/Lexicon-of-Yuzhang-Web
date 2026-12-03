@@ -35,7 +35,7 @@ watch(() => [props.code, lang.value], fetchIntroduce, { immediate: true })
 </script>
 
 <template>
-  <section class="alphabet-card-container">
+  <section class="alphabet-card-container" :lang="lang === 'tc' ? 'zh-Hant' : 'zh-Hans'">
     <LoadingIcon v-if="loading" class="card-loading"/>
 
     <template v-else-if="data">
@@ -95,6 +95,10 @@ watch(() => [props.code, lang.value], fetchIntroduce, { immediate: true })
   line-height: 1.85;
   letter-spacing: 0.2px;
   text-align: justify;
+}
+.alphabet-card-container:lang(zh-Hant) .header-name,
+.alphabet-card-container:lang(zh-Hant) .intro-text {
+  font-family: 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans CJK TC', 'HanaMinB', sans-serif;
 }
 
 /* ======== 动画 ======== */

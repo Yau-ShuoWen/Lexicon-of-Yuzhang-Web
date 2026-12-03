@@ -388,26 +388,24 @@ const routes = [
                     {
                         path: 'alphabet',
                         name: 'AlphabetCatalog',
-                        component: () => import('../views/Alphabet/AlphabetCatalog.vue')
-                    },
-
-                    // 特殊页面
-                    {
-                        path: 'alphabet/tc-sc',
-                        name: 'AlphabetTcSc',
-                        component: () => import('../views/Alphabet/Alphabet-TcSc.vue'),
-                    },
-
-                    // 通用页面
-                    {
-                        path: 'alphabet/:code',
-                        name: 'Alphabet',
-                        redirect: to => ({ name: 'AlphabetPanel', params: { ...to.params, panel: 'table' } }),
-                    },
-                    {
-                        path: 'alphabet/:code/:panel(table|intro|transfer)',
-                        name: 'AlphabetPanel',
-                        component: () => import('../views/Alphabet/AlphabetIntroduce.vue'),
+                        component: () => import('../views/Alphabet/AlphabetCatalog.vue'),
+                        children: [
+                            {
+                                path: 'tc-sc',
+                                name: 'AlphabetTcSc',
+                                component: () => import('../views/Alphabet/Alphabet-TcSc.vue'),
+                            },
+                            {
+                                path: ':code',
+                                name: 'Alphabet',
+                                redirect: to => ({ name: 'AlphabetPanel', params: { ...to.params, panel: 'table' } }),
+                            },
+                            {
+                                path: ':code/:panel(table|intro|transfer)',
+                                name: 'AlphabetPanel',
+                                component: () => import('../views/Alphabet/AlphabetIntroduce.vue'),
+                            },
+                        ],
                     },
                     {
                         path: 'diary',

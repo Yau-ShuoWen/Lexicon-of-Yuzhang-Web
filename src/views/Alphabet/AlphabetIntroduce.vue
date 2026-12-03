@@ -57,7 +57,10 @@ useHead({
 
 <style scoped>
 .alphabet-layout {
-  width: 1088px;
+  box-sizing: border-box;
+  width: min(100%, 1088px);
+  max-width: 100%;
+  padding: 0;
   padding-bottom: 100px;
 }
 .alphabet-hero {
@@ -74,22 +77,7 @@ useHead({
 .panel-navigation button:hover, .panel-navigation button:focus-visible { background: rgba(36, 92, 53, .28); }
 .panel-navigation button:hover img, .panel-navigation button:focus-visible img { opacity: 1; }
 
-@media (max-width: 1105px) {
-  .alphabet-layout {
-    width: 754px;
-  }
-}
-
-@media (max-width: 750px) {
-  .alphabet-layout {
-    width: 500px;
-  }
-}
-
 @media (max-width: 500px) {
-  .alphabet-layout {
-    width: 100%;
-  }
   .alphabet-hero { display: grid; grid-template-columns: 42px minmax(0, 1fr) 42px; min-height: 108px; padding: 20px 18px; }
   .panel-navigation { grid-column: 1 / -1; grid-row: 1; justify-content: space-between; pointer-events: none; }
   .panel-navigation button { pointer-events: auto; }

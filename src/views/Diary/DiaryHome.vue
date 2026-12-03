@@ -105,6 +105,7 @@ const listRenderKey = ref(0)
 const catalog = ref([])
 const listItems = ref([])
 const searchInput = ref('')
+const refreshSpinCount = ref(0)
 const activeSearch = computed(() => String(route.query.q || '').trim())
 const showCreateDialog = ref(false)
 const creating = ref(false)
@@ -322,7 +323,10 @@ async function loadPage(fresh = false) {
   await Promise.all([loadCatalog(fresh), loadList(fresh)])
 }
 
-function refreshPage() { loadPage(true) }
+function refreshPage() {
+  refreshSpinCount.value += 1
+  loadPage(true)
+}
 
 // 标记本页主动推送的 query（由归档点击触发），避免 watcher 重复整页刷新
 let skipNextWatch = false
@@ -427,7 +431,7 @@ onBeforeUnmount(() => {
       <section class="content">
 
         <div class="panel-head">
-          <form class="diary-search" role="search" @submit.prevent="submitSearch">
+          <form id="diary-search-form" class="diary-search" role="search" @submit.prevent="submitSearch">
             <input
               v-model="searchInput"
               class="diary-search__input"
@@ -444,36 +448,36 @@ onBeforeUnmount(() => {
               :title="text.clearSearch"
               @click="clearSearch"
             >×</button>
-            <button
-              class="diary-search__submit"
-              type="submit"
-              :aria-label="text.search"
-              :title="text.search"
-            >
-              <img :src="searchIcon" alt="" aria-hidden="true" />
-            </button>
           </form>
-          <button class="diary-refresh" type="button" :title="text.refresh" :aria-label="text.refresh" :disabled="loadingCatalog || loadingList" @click="refreshPage">
-            <img :src="refreshIcon" alt="" />
-          </button>
-          <button v-if="canEdit" class="dev-add-btn dev-btn-small diary-add-button" type="button" @click="openCreateDialog">
-            <img :src="plusIcon" alt="" />
-            {{ text.add }}
-          </button>
-          <div v-if="viewOptions.length" class="view-switch" :aria-label="text.view">
-            <div
-                class="view-switch__track"
-                :class="`is-${viewOptions.length}`"
-            >
-              <button
-                  v-for="option in viewOptions"
-                  :key="option.mode"
-                  class="view-switch__option"
-                  :class="{ active: viewMode === option.mode }"
-                  @click="setView(option.mode)"
+          <div class="diary-toolbar">
+            <div v-if="viewOptions.length" class="view-switch" :aria-label="text.view">
+              <div
+                  class="view-switch__track"
+                  :class="`is-${viewOptions.length}`"
               >
-                <component :is="option.icon" class="view-switch__icon" aria-hidden="true" />
-                {{ option.label }}
+                <button
+                    v-for="option in viewOptions"
+                    :key="option.mode"
+                    class="view-switch__option"
+                    :class="{ active: viewMode === option.mode }"
+                    @click="setView(option.mode)"
+                >
+                  <component :is="option.icon" class="view-switch__icon" aria-hidden="true" />
+                  {{ option.label }}
+                </button>
+              </div>
+            </div>
+            <div class="diary-actions">
+              <button v-if="canEdit" class="diary-action diary-add-button" type="button" :title="text.add" :aria-label="text.add" @click="openCreateDialog">
+                <img :src="plusIcon" alt="" aria-hidden="true" />
+              </button>
+              <button class="diary-action" type="button" :title="text.refresh" :aria-label="text.refresh" :disabled="loadingCatalog || loadingList" @click="refreshPage">
+                <span :key="refreshSpinCount" class="diary-refresh-icon" :class="{ 'is-spinning': refreshSpinCount > 0 }" aria-hidden="true">
+                  <img :src="refreshIcon" alt="" />
+                </span>
+              </button>
+              <button class="diary-action" type="submit" form="diary-search-form" :title="text.search" :aria-label="text.search">
+                <img :src="searchIcon" alt="" aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -559,24 +563,22 @@ onBeforeUnmount(() => {
   padding-bottom: 32px;
 }
 
-.diary-add-button { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
-.diary-add-button img { width: 16px; height: 16px; }
-.diary-refresh { display: grid; place-items: center; width: 36px; height: 36px; padding: 8px; border: 1px solid #cad8cc; border-radius: 8px; background: var(--color-background); cursor: pointer; }
-.diary-refresh:hover { border-color: var(--color-primary); }
-.diary-refresh:disabled { opacity: .5; cursor: default; }
-.diary-refresh img { width: 18px; height: 18px; }
-.diary-search { display: flex; align-items: center; min-width: min(360px, 100%); position: relative; }
-.diary-search__input { box-sizing: border-box; min-width: 0; width: 100%; height: 36px; padding: 7px 70px 7px 11px; border: 1px solid #cad8cc; border-radius: 8px; color: var(--color-text); background: var(--color-background); outline: none; }
-.diary-search__input:focus { border-color: var(--color-primary); box-shadow: 0 0 0 3px rgba(46, 125, 50, .1); }
+.diary-search { position: relative; width: 100%; }
+.diary-search__input { box-sizing: border-box; display: block; width: 100%; height: 66px; padding: 14px 42px 14px 18px; border: 0; color: var(--color-text); background: transparent; outline: none; font-size: var(--font-size-base); }
 .diary-search__input::-webkit-search-cancel-button { appearance: none; }
-.diary-search__submit,
-.diary-search__clear { position: absolute; top: 50%; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; transform: translateY(-50%); }
-.diary-search__submit { right: 4px; }
-.diary-search__submit img { width: 17px; height: 17px; opacity: .68; }
-.diary-search__submit:hover { background: rgba(46, 125, 50, .08); }
-.diary-search__submit:hover img { opacity: 1; }
-.diary-search__clear { right: 35px; color: var(--color-text-light); font-size: 20px; line-height: 1; }
+.diary-search__clear { position: absolute; top: 50%; right: 8px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; transform: translateY(-50%); color: var(--color-text-light); font-size: 20px; line-height: 1; }
 .diary-search__clear:hover { color: var(--color-primary-dark); background: rgba(46, 125, 50, .08); }
+.diary-toolbar { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px; }
+.diary-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.diary-action { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; cursor: pointer; }
+.diary-action:hover { background: #e2e6ea; }
+.diary-action:disabled { opacity: .5; cursor: default; }
+.diary-action img { width: 22px; height: 22px; }
+.diary-refresh-icon { display: grid; place-items: center; }
+.diary-refresh-icon.is-spinning img { transform-origin: 50% 50%; animation: diary-refresh-spin .8s cubic-bezier(.16, .82, .28, 1) both; }
+@keyframes diary-refresh-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .diary-refresh-icon.is-spinning img { animation: none; } }
+.diary-add-button img { filter: brightness(0); opacity: .75; }
 .diary-create-form { display: grid; gap: 14px; }
 .diary-create-form label { display: flex; flex-direction: column; gap: 7px; color: var(--color-text); font-size: .84rem; font-weight: 600; }
 .diary-create-form small { color: var(--color-text-light); font-weight: 400; }
@@ -668,18 +670,22 @@ onBeforeUnmount(() => {
 
 .panel-head {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
   margin:10px 10px 0px ;
+  border: 2px solid var(--color-border);
+  border-radius: var(--border-radius-lg);
+  background: var(--color-background);
+  transition: border-color var(--transition-base), box-shadow var(--transition-base);
 }
+.panel-head:focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 2px rgba(46, 125, 50, .2); }
+.diary-toolbar { padding: 0 6px 6px 12px; box-sizing: border-box; }
 
 .view-switch {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  flex-basis: 100%;
 }
 
 .view-switch__label {
@@ -846,8 +852,8 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 500px) {
-  .panel-head { align-items: stretch; }
-  .diary-search { order: 3; width: 100%; min-width: 100%; }
+  .diary-toolbar { flex-wrap: wrap; }
+  .diary-actions { margin-left: auto; }
   .diary-skeleton__card { flex-direction: column; align-items: stretch; }
   .diary-skeleton__line--date { align-self: flex-end; }
   .diary-card__top {

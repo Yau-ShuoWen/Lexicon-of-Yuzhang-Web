@@ -4,6 +4,7 @@ import { showError } from '../../services/ToastService.js'
 import AlphabetTableGrid from './AlphabetTableGrid.vue'
 import TableSkeleton from '../../components/Status/TableSkeleton.vue'
 import { request } from '../../services/request.js'
+import { alphabetDisplayConfig } from './alphabetDisplayConfig.js'
 
 const props = defineProps({
   code: { type: String, required: true },
@@ -65,6 +66,7 @@ watch(() => [props.code, props.language], fetchTable, { immediate: true })
         :key="grid.code"
         :grid="grid"
         :grid-index="gridIndex"
+        :display-config="alphabetDisplayConfig(code, language)"
       />
     </div>
   </div>

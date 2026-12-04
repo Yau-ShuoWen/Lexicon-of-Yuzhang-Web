@@ -1,9 +1,10 @@
 <script setup>
 import { formatRichText } from '../../utils/textFormatter.js'
 
-defineProps({
+const props = defineProps({
   grid: { type: Object, required: true },
-  gridIndex: { type: Number, default: 0 }
+  gridIndex: { type: Number, default: 0 },
+  displayConfig: { type: Object, required: true }
 })
 
 function formatDisplay(item) {
@@ -11,7 +12,7 @@ function formatDisplay(item) {
   const s = item.standard?.trim() || ''
 
   try {
-    return formatRichText(` ${s} `)
+    return formatRichText(` ${props.displayConfig.ipa ? `[${s}]` : s} `)
   } catch {
     return s
   }
@@ -22,7 +23,7 @@ function formatDisplay(item) {
   <div
     class="attribute-group"
     :class="'accent-' + (gridIndex % 3)"
-    :style="{ animationDelay: (gridIndex * 120) + 'ms' }"
+    :style="{ animationDelay: (gridIndex * 120) + 'ms', '--alphabet-symbol-font': displayConfig.fontFamily }"
   >
     <div class="group-header">
       <h3>{{ grid.name }}</h3>
@@ -49,16 +50,11 @@ function formatDisplay(item) {
 <style scoped>
 .attribute-group {
   background: #fff;
-  border: 1px solid var(--color-border);
-  border-radius: var(--border-radius-xl);
+  border: 1px solid #d3ddd5;
+  border-radius: var(--border-radius-lg);
   padding: 22px 20px;
-  box-shadow: var(--shadow-sm);
+  box-shadow: 0 1px 5px rgba(27, 67, 31, .035);
   animation: fadeInUp 0.55s ease both;
-  transition: box-shadow var(--transition-base);
-}
-
-.attribute-group:hover {
-  box-shadow: var(--shadow-md);
 }
 
 .group-header {
@@ -66,6 +62,8 @@ function formatDisplay(item) {
   align-items: center;
   gap: 10px;
   margin-bottom: 16px;
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 
 .group-header::before {
@@ -74,30 +72,28 @@ function formatDisplay(item) {
   height: 22px;
   border-radius: 4px;
   background: var(--color-primary);
-  box-shadow: 0 2px 6px rgba(46, 125, 50, 0.3);
 }
 
 .accent-0 .group-header::before {
   background: var(--color-primary);
-  box-shadow: 0 2px 6px rgba(46, 125, 50, 0.3);
 }
 
 .accent-1 .group-header::before {
   background: var(--color-secondary);
-  box-shadow: 0 2px 6px rgba(74, 111, 200, 0.3);
 }
 
 .accent-2 .group-header::before {
   background: var(--color-accent);
-  box-shadow: 0 2px 6px rgba(243, 96, 72, 0.3);
 }
 
 .group-header h3 {
   margin: 0;
   font-size: 19px;
-  color: #34495e;
+  color: var(--color-text);
   font-weight: 700;
-  letter-spacing: 1px;
+}
+.attribute-group:lang(zh-Hant) .group-header h3 {
+  font-family: 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans CJK TC', 'HanaMinB', sans-serif;
 }
 
 .pinyin-line {
@@ -125,32 +121,18 @@ function formatDisplay(item) {
 
 .item-box {
   position: relative;
-  overflow: hidden;
-  background: linear-gradient(180deg, #ffffff 0%, #f2f9f0 100%);
-  border: 1.5px solid #d6e6d2;
-  border-radius: 10px;
-  padding: 12px 6px;
+  box-sizing: border-box;
+  width: 100%;
+  background: #f7faf7;
+  border: 1px solid #d6e6d2;
+  border-radius: var(--border-radius-md);
+  padding: 6px;
   height: 52px;
   display: flex;
   align-items: center;
   justify-content: center;
   opacity: 0;
   animation: itemIn 0.45s ease forwards;
-  transition: transform 0.25s ease, box-shadow 0.25s ease,
-    border-color 0.25s ease, background 0.25s ease;
-}
-
-.item-box:not(.invalid):hover {
-  transform: translateY(-4px) scale(1.05);
-  border-color: var(--color-primary);
-  background: linear-gradient(180deg, #ffffff 0%, #e6f4e2 100%);
-  box-shadow: 0 8px 18px rgba(46, 125, 50, 0.18);
-  z-index: 2;
-}
-
-.item-box:not(.invalid):active {
-  transform: translateY(-1px) scale(0.98);
-  box-shadow: 0 3px 8px rgba(46, 125, 50, 0.15);
 }
 
 .item-box.invalid {
@@ -165,6 +147,7 @@ function formatDisplay(item) {
 }
 
 .main-display {
+  font-family: var(--alphabet-symbol-font);
   font-size: 22px;
   text-align: center;
   color: var(--color-text);

@@ -35,24 +35,15 @@ watch(() => [props.code, lang.value], fetchIntroduce, { immediate: true })
 </script>
 
 <template>
-  <section class="alphabet-card-container">
+  <section class="alphabet-card-container" :lang="lang === 'tc' ? 'zh-Hant' : 'zh-Hans'">
     <LoadingIcon v-if="loading" class="card-loading"/>
 
     <template v-else-if="data">
-      <!-- ===== 彩色页眉区 ===== -->
       <header class="card-header">
         <h1 class="header-title">
           <span class="header-name" v-formatted-text="data.left"/>
-          <span class="header-badge">{{ $t('personal.alphabet_table.title_short') }}</span>
         </h1>
-        
-        <!-- 装饰背景 -->
-        <div class="decor-circle decor-1"></div>
-        <div class="decor-circle decor-2"></div>
-
       </header>
-
-      <!-- ===== 白色内容区（深色字） ===== -->
       <div class="card-body">
         <div class="intro-text" v-formatted-text="data.right"/>
       </div>
@@ -65,11 +56,10 @@ watch(() => [props.code, lang.value], fetchIntroduce, { immediate: true })
 .alphabet-card-container {
   position: relative;
   background: #fff;
-  border-radius: var(--border-radius-xl);
+  border-radius: var(--border-radius-lg);
   overflow: hidden;
-  box-shadow: var(--shadow-lg);
-  margin-bottom: 24px;
-  border: 1px solid var(--color-border-light);
+  box-shadow: 0 1px 5px rgba(27, 67, 31, .035);
+  border: 1px solid #d3ddd5;
   opacity: 0;
   animation: fadeInUp 0.55s ease 0.02s both;
 }
@@ -78,45 +68,25 @@ watch(() => [props.code, lang.value], fetchIntroduce, { immediate: true })
   padding: 40px;
 }
 
-/* ======== 彩色页眉 ======== */
+/* ======== 标题 ======== */
 .card-header {
-  position: relative;
-  padding: 28px 28px 50px; /* 增加底部内边距为波浪留白 */
-  background: var(--gradient-primary);
-  color: #fff;
-  overflow: hidden;
+  padding: 22px 20px 0;
 }
 
 .header-title {
-  position: relative;
-  z-index: 10;
   margin: 0;
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 26px;
+  gap: 10px;
+  font-size: 19px;
   font-weight: 700;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+  color: var(--color-text);
 }
-
-.header-badge {
-  display: inline-block;
-  padding: 2px 12px;
-  border-radius: 999px;
-  font-size: 15px;
-  font-weight: 600;
-  background: rgba(255, 255, 255, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  backdrop-filter: blur(4px);
-}
+.header-title::before { content: ''; width: 6px; height: 22px; border-radius: 4px; background: var(--color-primary); }
 
 /* ======== 白色主体 ======== */
 .card-body {
-  position: relative;
-  z-index: 5;
-  padding: 0px 28px 28px;
-  margin-top: -10px; /* 稍微向上移动以衔接波浪 */
-  background: #fff;
+  padding: 16px 20px 22px;
 }
 
 .intro-text {
@@ -126,27 +96,9 @@ watch(() => [props.code, lang.value], fetchIntroduce, { immediate: true })
   letter-spacing: 0.2px;
   text-align: justify;
 }
-
-/* ======== 装饰背景 ======== */
-.decor-circle {
-  position: absolute;
-  border-radius: 50%;
-  pointer-events: none;
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.decor-1 {
-  width: 160px;
-  height: 160px;
-  right: -20px;
-  top: -60px;
-}
-
-.decor-2 {
-  width: 90px;
-  height: 90px;
-  left: -10px;
-  bottom: 20px;
+.alphabet-card-container:lang(zh-Hant) .header-name,
+.alphabet-card-container:lang(zh-Hant) .intro-text {
+  font-family: 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans CJK TC', 'HanaMinB', sans-serif;
 }
 
 /* ======== 动画 ======== */
